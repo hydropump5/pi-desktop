@@ -30,7 +30,10 @@ const credits = 'packaging/licenses/credits.txt';
 const supplements = 'packaging/licenses/supplements.txt';
 const verified = new Map([
   ['BSD-3-Clause', ['alloc-stdlib@0.3.0']],
-  ['MIT', ['http_ece@1.2.0', 'dlopen2@0.8.2', 'webview2-com@0.39.1', 'webview2-com-sys@0.39.1']],
+  ['MIT', ['http_ece@1.2.0', 'dlopen2@0.8.2', 'webview2-com@0.39.1', 'webview2-com-sys@0.39.1',
+    'block2@0.6.2', 'objc2@0.6.5', 'objc2-encode@4.1.0', 'objc2-foundation@0.3.2']],
+  ['Zlib OR Apache-2.0 OR MIT', ['dispatch2@0.3.1', 'objc2-app-kit@0.3.2', 'objc2-core-foundation@0.3.2',
+    'objc2-core-graphics@0.3.2', 'objc2-exception-helper@0.1.1', 'objc2-quartz-core@0.3.2', 'objc2-web-kit@0.3.2']],
   ['Apache-2.0 OR MIT', ['libappindicator-sys@0.10.0']],
   ['Apache-2.0', ['@sigstore/verify@3.1.1']],
 ]);

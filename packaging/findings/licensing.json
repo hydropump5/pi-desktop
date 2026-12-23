@@ -2,40 +2,40 @@
   "npm": [
     {
       "id": "LIC-001", "package": "client-only", "version": "0.0.1", "license": "MIT",
-      "path": "node_modules/client-only", "status": "acknowledged",
+      "path": "node_modules/client-only", "status": "upstream-pending",
       "reason": "The published package has no recognized original notice.",
-      "resolution": "Confirm original attribution for this exact release with the upstream publisher."
+      "resolution": "No upstream notice was found. Await an answer in https://github.com/react/react/issues/38869."
     },
     {
       "id": "LIC-002", "package": "proxy-agent-negotiate", "version": "1.1.0", "license": "MIT",
-      "path": "node_modules/proxy-agent-negotiate", "status": "acknowledged",
+      "path": "node_modules/proxy-agent-negotiate", "status": "upstream-pending",
       "reason": "The published package has no recognized original notice.",
-      "resolution": "Obtain authoritative MIT attribution for the shipped sources."
+      "resolution": "No notice was found at the published commit. Await an answer in https://github.com/TooTallNate/proxy-agents/issues/479."
     },
     {
       "id": "LIC-003", "package": "@npmcli/agent", "version": "4.0.2", "license": "ISC",
-      "path": "{npm}/node_modules/@npmcli/agent", "status": "acknowledged",
+      "path": "{npm}/node_modules/@npmcli/agent", "status": "upstream-pending",
       "reason": "The copy inside Node's bundled npm lacks a recognized original notice.",
-      "resolution": "Verify the ISC copyright notice against the corresponding npm source release."
+      "resolution": "No notice was found at the published commit. Await an answer in https://github.com/npm/agent/issues/178."
     }
   ],
   "rust": [
     {
       "host": "darwin-arm64",
-      "reason": "The normal macOS graph includes objc2-family crates without individual recognized notices.",
-      "resolution": "Confirm upstream attribution, the license choice and applicable Apple SDK terms.",
+      "reason": "The published crates omit license files. The owner added the MIT text and copyright to the repository later.",
+      "resolution": "Supplied from https://github.com/madsmtm/objc2/issues/826 and the earlier Steven Sheldon license. Recheck on any version change.",
       "packages": [
-        { "id": "LIC-004", "package": "block2", "version": "0.6.2", "license": "MIT", "status": "acknowledged" },
-        { "id": "LIC-005", "package": "objc2", "version": "0.6.5", "license": "MIT", "status": "acknowledged" },
-        { "id": "LIC-006", "package": "objc2-encode", "version": "4.1.0", "license": "MIT", "status": "acknowledged" },
-        { "id": "LIC-007", "package": "objc2-foundation", "version": "0.3.2", "license": "MIT", "status": "acknowledged" },
-        { "id": "LIC-008", "package": "dispatch2", "version": "0.3.1", "license": "Zlib OR Apache-2.0 OR MIT", "status": "acknowledged" },
-        { "id": "LIC-009", "package": "objc2-exception-helper", "version": "0.1.1", "license": "Zlib OR Apache-2.0 OR MIT", "status": "acknowledged" },
-        { "id": "LIC-010", "package": "objc2-app-kit", "version": "0.3.2", "license": "Zlib OR Apache-2.0 OR MIT", "status": "acknowledged" },
-        { "id": "LIC-011", "package": "objc2-core-foundation", "version": "0.3.2", "license": "Zlib OR Apache-2.0 OR MIT", "status": "acknowledged" },
-        { "id": "LIC-012", "package": "objc2-core-graphics", "version": "0.3.2", "license": "Zlib OR Apache-2.0 OR MIT", "status": "acknowledged" },
-        { "id": "LIC-013", "package": "objc2-quartz-core", "version": "0.3.2", "license": "Zlib OR Apache-2.0 OR MIT", "status": "acknowledged" },
-        { "id": "LIC-014", "package": "objc2-web-kit", "version": "0.3.2", "license": "Zlib OR Apache-2.0 OR MIT", "status": "acknowledged" }
+        { "id": "LIC-004", "package": "block2", "version": "0.6.2", "license": "MIT", "status": "resolved" },
+        { "id": "LIC-005", "package": "objc2", "version": "0.6.5", "license": "MIT", "status": "resolved" },
+        { "id": "LIC-006", "package": "objc2-encode", "version": "4.1.0", "license": "MIT", "status": "resolved" },
+        { "id": "LIC-007", "package": "objc2-foundation", "version": "0.3.2", "license": "MIT", "status": "resolved" },
+        { "id": "LIC-008", "package": "dispatch2", "version": "0.3.1", "license": "Zlib OR Apache-2.0 OR MIT", "status": "resolved" },
+        { "id": "LIC-009", "package": "objc2-exception-helper", "version": "0.1.1", "license": "Zlib OR Apache-2.0 OR MIT", "status": "resolved" },
+        { "id": "LIC-010", "package": "objc2-app-kit", "version": "0.3.2", "license": "Zlib OR Apache-2.0 OR MIT", "status": "resolved" },
+        { "id": "LIC-011", "package": "objc2-core-foundation", "version": "0.3.2", "license": "Zlib OR Apache-2.0 OR MIT", "status": "resolved" },
+        { "id": "LIC-012", "package": "objc2-core-graphics", "version": "0.3.2", "license": "Zlib OR Apache-2.0 OR MIT", "status": "resolved" },
+        { "id": "LIC-013", "package": "objc2-quartz-core", "version": "0.3.2", "license": "Zlib OR Apache-2.0 OR MIT", "status": "resolved" },
+        { "id": "LIC-014", "package": "objc2-web-kit", "version": "0.3.2", "license": "Zlib OR Apache-2.0 OR MIT", "status": "resolved" }
       ]
     }
   ]

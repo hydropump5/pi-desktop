@@ -39,9 +39,14 @@ test('rehearsal gaps are scoped to package identity, path, platform and declarat
     assert.equal(knownGap('win32-x64', { ...pkg, ...change }), false);
   }
   const apple = { name: 'objc2', version: '0.6.5', license: 'MIT' };
-  assert.equal(knownGap('darwin-arm64', apple), true);
-  assert.equal(knownGap('linux-x64', apple), false);
-  assert.equal(knownGap('darwin-arm64', { ...apple, name: 'objc2-new' }), false);
+  assert.equal(knownGap('darwin-arm64', apple), false, 'A resolved gap must block if it recurs');
+  const { licensingBaseline } = await import('../packaging/findings.mjs');
+  const data = structuredClone(require('../packaging/findings/licensing.json'));
+  for (const row of data.rust[0].packages) row.status = 'acknowledged';
+  const match = licensingBaseline(data);
+  assert.equal(match('darwin-arm64', apple), 'LIC-005');
+  assert.equal(match('linux-x64', apple), undefined);
+  assert.equal(match('darwin-arm64', { ...apple, name: 'objc2-new' }), undefined);
 });
 
 test('smoke verifies all three embedded documents and never waives release issues', async () => {
@@ -108,6 +113,23 @@ test('supplements require a specific package, version, declaration and collected
   }
   assert.equal(supplement(pkg, new Map()), null);
   assert.equal(supplement({ name: 'alloc-stdlib', version: '0.3.0', license: 'BSD-3-Clause' }, texts), null);
+});
+
+test('every resolved macOS crate has an exact supplement with both upstream copyrights', async () => {
+  const { supplement } = await import('../packaging/notices.mjs');
+  const path = 'packaging/licenses/supplements.txt';
+  const text = require('node:fs').readFileSync(join(__dirname, '..', path), 'utf8');
+  assert.match(text, /Copyright 2026 Mads Marquart\s+Permission is hereby granted/);
+  assert.match(text, /Copyright \(c\) Steven Sheldon\s+Permission is hereby granted/);
+  const [group] = require('../packaging/findings/licensing.json').rust;
+  assert.equal(group.packages.length, 11);
+  for (const { package: name, version, license, status } of group.packages) {
+    assert.equal(status, 'resolved');
+    const texts = new Map([['digest', { labels: [path], text }]]);
+    assert.deepEqual(supplement({ name, version, license }, texts), { path, digest: 'digest' }, name);
+    assert.equal(supplement({ name, version: '99.0.0', license }, texts), null);
+    assert.equal(supplement({ name, version, license: 'ISC' }, texts), null);
+  }
 });
 
 test('notice index separates staged dependencies and normal Cargo dependencies from build-only packages', async () => {
