@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { assemble } from './artifacts.mjs';
 import { checkTag, git } from './tag.mjs';
 import { stable, versions } from './version.mjs';
+import { disclosedNotices } from './findings.mjs';
 
 async function github(path, data, upload = false) {
   const host = upload ? 'uploads.github.com' : 'api.github.com';
@@ -73,8 +74,19 @@ Quit Pi Desktop first. Check the downloaded package against \`SHA256SUMS.txt\`.
 - Linux x64: mark the AppImage executable (\`chmod +x\`) and launch it.
 
 Preview builds are not publisher-signed or notarized. No separate Node.js or Pi CLI installation is required.
-
+${missingNotices()}
 ${marker}`;
+}
+
+function missingNotices() {
+  const rows = disclosedNotices();
+  if (!rows.length) return '';
+  return `
+## Third-party notices
+These bundled packages declare a license, but no original copyright notice was found upstream. The app includes the license terms and a credit for each.
+
+${rows.map(row => `- ${row.package} ${row.version} (${row.license}): https://www.npmjs.com/package/${row.package}/v/${row.version}`).join('\n')}
+`;
 }
 
 export async function runRelease(mode, { api = github, env = process.env, root = process.cwd(), head = git('rev-parse', 'HEAD') } = {}) {

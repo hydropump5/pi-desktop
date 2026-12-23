@@ -49,14 +49,18 @@ test('rehearsal gaps are scoped to package identity, path, platform and declarat
   assert.equal(match('darwin-arm64', { ...apple, name: 'objc2-new' }), undefined);
 });
 
-test('smoke verifies all three embedded documents and never waives release issues', async () => {
+test('smoke verifies all three embedded documents and waives only disclosed release issues', async t => {
   const { verifyLegal } = await import('../packaging/licenses.mjs');
   const docs = { LICENSE: Buffer.from('MIT'), credits: Buffer.from('authors'), notices: Buffer.from('notices') };
   const binary = Buffer.concat(Object.values(docs));
-  const inventory = { runtime: {}, issues: ['known gap'], unexpected: [] };
+  const inventory = { runtime: {}, issues: ['known gap'], unexpected: [], disclosed: [] };
   verifyLegal(binary, docs, inventory, false);
   assert.throws(() => verifyLegal(binary, docs, inventory, true), /known gap/);
   verifyLegal(binary, docs, { ...inventory, issues: [] }, true);
+  const log = t.mock.method(console, 'log', () => {});
+  verifyLegal(binary, docs, { ...inventory, disclosed: ['known gap'] }, true);
+  assert.match(log.mock.calls[0].arguments[0], /::warning::.*known gap/);
+  assert.throws(() => verifyLegal(binary, docs, { ...inventory, issues: ['known gap', 'new gap'], disclosed: ['known gap'] }, true), /failed: new gap(?:\s|$)/);
   for (const name of Object.keys(docs)) {
     assert.throws(() => verifyLegal(binary, { ...docs, [name]: Buffer.from('changed') }, inventory, false), /stale embedded/);
   }

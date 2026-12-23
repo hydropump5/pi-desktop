@@ -46,3 +46,19 @@ test('licensing records require unique IDs, exact scopes and documented decision
     assert.throws(() => licensingBaseline(data));
   }
 });
+
+test('releases disclose only npm packages awaiting an upstream notice, and credit each one', async () => {
+  const { disclosedNotices } = await import('../packaging/findings.mjs');
+  const names = data => disclosedNotices(data).map(row => `${row.package}@${row.version}`);
+  assert.deepEqual(names(), ['client-only@0.0.1', 'proxy-agent-negotiate@1.1.0', '@npmcli/agent@4.0.2']);
+  const credits = require('node:fs').readFileSync(require.resolve('../packaging/licenses/credits.txt'), 'utf8');
+  for (const row of disclosedNotices()) assert.ok(credits.includes(`${row.package} ${row.version} — `), row.package);
+  for (const status of ['investigating', 'acknowledged', 'resolved']) {
+    const data = licensing();
+    data.npm[0].status = status;
+    assert.ok(!names(data).includes('client-only@0.0.1'));
+  }
+  const data = licensing();
+  for (const row of data.rust[0].packages) row.status = 'upstream-pending';
+  assert.equal(names(data).length, 3);
+});
