@@ -1,0 +1,51 @@
+{
+  "name": "pi-desktop",
+  "version": "0.3.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Tauri shell for Pi Web on Windows, macOS and Linux",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "dev": "tauri dev --no-dev-server --no-watch",
+    "dev:local": "tauri dev --no-dev-server --no-watch -- -- --local",
+    "dev:watch": "tauri dev --no-dev-server",
+    "dev:local:watch": "tauri dev --no-dev-server -- -- --local",
+    "build": "tauri build --config src-tauri/tauri.dist.conf.json",
+    "runtime:prepare": "node packaging/prepare.mjs",
+    "runtime:smoke": "node packaging/smoke.mjs",
+    "licenses:report": "node packaging/licenses.mjs",
+    "licenses:check": "node packaging/licenses.mjs --check",
+    "version:check": "node packaging/version.mjs check",
+    "version:patch": "node packaging/version.mjs patch",
+    "version:minor": "node packaging/version.mjs minor",
+    "version:major": "node packaging/version.mjs major",
+    "release:tag": "node packaging/tag.mjs",
+    "release": "node packaging/release-manager.mjs",
+    "release:patch": "node packaging/release-manager.mjs patch",
+    "release:minor": "node packaging/release-manager.mjs minor",
+    "release:major": "node packaging/release-manager.mjs major",
+    "release:check": "node packaging/release-manager.mjs check",
+    "release:dry-run": "node packaging/release-manager.mjs dry-run",
+    "release:status": "node packaging/release-manager.mjs status",
+    "release:history": "node packaging/release-manager.mjs history",
+    "release:resume": "node packaging/release-manager.mjs resume",
+    "release:download": "node packaging/release-manager.mjs download",
+    "release:verify": "node packaging/release-client.mjs",
+    "test": "node --test tests/*.test.cjs",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@agegr/pi-web": "0.23.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
+    "yaml": "2.9.0"
+  },
+  "allowScripts": {
+    "@agegr/pi-web@0.23.0": true,
+    "node-pty@1.2.0-beta.15": true,
+    "protobufjs@7.6.6": true
+  }
+}

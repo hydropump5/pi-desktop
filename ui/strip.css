@@ -1,0 +1,18 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f5f5f5; --edge: #e0e0e0; --fg: #445265; --hover: #e3eeec; --accent: #086558;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #17191d; --edge: #30343a; --fg: #c4cbd4; --hover: #233836; --accent: #77e4c6; }
+}
+body {
+  box-sizing: border-box; margin: 0; height: 100vh; overflow: hidden;
+  display: flex; justify-content: flex-end; padding: 2px 6px;
+  background: var(--bg); border-top: 1px solid var(--edge);
+}
+a {
+  display: flex; gap: 6px; align-items: center; padding: 0 9px; border-radius: 5px;
+  color: var(--fg); text-decoration: none; font: 550 12px/1 system-ui, sans-serif; user-select: none;
+}
+a:hover, a:focus-visible { background: var(--hover); color: var(--accent); }
+a:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }

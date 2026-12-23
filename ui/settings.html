@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pi Desktop Settings</title>
+  <link rel="stylesheet" href="settings.css">
+  <script src="settings.js" defer></script>
+</head>
+<body>
+  <aside>
+    <header>
+      <svg aria-hidden="true" viewBox="0 0 512 512" width="38" height="38">
+        <rect width="512" height="512" rx="116" fill="#14202d"/>
+        <path d="M105 149h302M207 149l-44 221m158-221v173q0 48 58 48" fill="none" stroke="#77e4c6" stroke-width="48" stroke-linecap="round"/>
+      </svg>
+      <h1>Pi Desktop <span>Settings</span></h1>
+    </header>
+    <nav aria-label="Settings sections">
+      <button type="button" aria-controls="about" aria-current="page">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.25"/>
+        </svg>
+        About
+      </button>
+      <button type="button" aria-controls="updates">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
+        </svg>
+        Updates <span id="badge" hidden>New</span>
+      </button>
+    </nav>
+  </aside>
+  <main>
+    <article id="about" aria-labelledby="about-title">
+      <h2 id="about-title">About Pi Desktop</h2>
+      <p>Pi Desktop is an independent desktop wrapper for Pi Web and the Pi coding agent. It is not affiliated with or endorsed by their maintainers.</p>
+      <dl class="details">
+        <div><dt id="version-label">Installed version</dt><dd id="version">Unavailable</dd></div>
+        <div><dt>Platform</dt><dd id="platform"></dd></div>
+        <div><dt>Repository</dt><dd><a id="repo" title="Open the repository in your browser">hydropump5/pi-desktop <span aria-hidden="true">↗</span></a></dd></div>
+      </dl>
+      <section id="bundled" hidden>
+        <h3>Bundled runtime</h3>
+        <dl class="runtime">
+          <div><dt>Pi Web</dt><dd id="piWeb"></dd></div>
+          <div><dt>Pi SDK</dt><dd id="piSdk"></dd></div>
+          <div><dt>Node.js</dt><dd id="node"></dd></div>
+        </dl>
+      </section>
+      <section class="legal">
+        <h3>Legal</h3>
+        <button id="license">MIT License</button>
+        <button id="notices">Third-party licenses and notices</button>
+        <button id="credits">Acknowledgements and source access</button>
+      </section>
+      <dialog id="reader" aria-labelledby="document-title">
+        <form method="dialog">
+          <h3 id="document-title"></h3>
+          <button class="button secondary" autofocus>Close</button>
+        </form>
+        <input type="search" id="filter" placeholder="Filter notice sections" aria-label="Filter notice sections">
+        <pre id="document-text" tabindex="0"></pre>
+      </dialog>
+    </article>
+    <article id="updates" aria-labelledby="updates-title" hidden>
+      <h2 id="updates-title">Updates</h2>
+      <p id="installed"></p>
+      <section>
+        <h3 id="status" role="status">Not checked yet</h3>
+        <p id="last"></p>
+        <button class="button" id="check" disabled>Check for updates</button>
+        <label><input type="checkbox" id="automatic" disabled> Check for updates on startup</label>
+        <p id="save-error" role="alert" hidden>Could not save update settings. Changes may be lost on restart.</p>
+      </section>
+      <section>
+        <p id="manual">Checks only see public releases and never install updates. Sign in on GitHub for private downloads and compare versions before installing.</p>
+        <a id="releases">Release notes and installers ↗</a>
+      </section>
+    </article>
+    <footer><a class="button secondary" id="done" href="settings.html?close">Done</a></footer>
+  </main>
+</body>
+</html>

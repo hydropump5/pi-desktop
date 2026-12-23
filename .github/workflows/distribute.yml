@@ -1,0 +1,77 @@
+name: Build desktop distributions
+on:
+  workflow_call:
+    inputs:
+      commit:
+        description: Validated release commit (always build all three targets)
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Native build target
+        type: choice
+        options: [windows-x64, macos-arm64, linux-x64, all]
+        default: windows-x64
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON((inputs.commit || inputs.target == 'all') && '["windows-x64","macos-arm64","linux-x64"]' || format('["{0}"]', inputs.target)) }}
+    runs-on: ${{ matrix.target == 'windows-x64' && 'windows-latest' || matrix.target == 'linux-x64' && 'ubuntu-22.04' || 'macos-15' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: bash packaging/linux-deps.sh
+      - name: Build and test bundled runtime
+        shell: bash
+        run: |
+          npm run version:check
+          npm ci
+          npm test
+          npm run build -- --ci
+      - name: Verify unpacked runtime and embedded legal documents
+        shell: bash
+        run: |
+          npm run runtime:smoke -- ${{ inputs.commit && '--release' || '' }}
+          git diff --exit-code -- package-lock.json src-tauri/Cargo.lock
+      - name: Verify the AppImage contains the tested Linux runtime
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          image=(src-tauri/target/release/bundle/appimage/*.AppImage)
+          test "${#image[@]}" -eq 1 && test -x "${image[0]}" || exit 1
+          "${image[0]}" --appimage-extract > /dev/null
+          test -x squashfs-root/AppRun
+          cmp src-tauri/payload/runtime.tar.gz squashfs-root/usr/lib/*/payload/runtime.tar.gz
+          cmp src-tauri/payload/versions.json squashfs-root/usr/lib/*/payload/versions.json
+      - name: Preserve macOS app permissions and symlinks
+        if: runner.os == 'macOS' && !inputs.commit
+        run: ditto -c -k --sequesterRsrc --keepParent 'src-tauri/target/release/bundle/macos/Pi Desktop.app' 'Pi Desktop.app.zip'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pi-desktop-${{ matrix.target }}-${{ github.run_number }}
+          overwrite: true
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          path: |
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/bundle/dmg/*.dmg
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            Pi Desktop.app.zip
+            src-tauri/payload/versions.json

@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "targets": ["appimage"],
+    "category": "DeveloperTool",
+    "shortDescription": "Desktop workspace for the Pi coding agent"
+  }
+}

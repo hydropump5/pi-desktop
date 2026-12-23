@@ -1,0 +1,9 @@
+{
+  "build": { "features": ["custom-protocol"], "beforeBuildCommand": "npm run runtime:prepare" },
+  "bundle": {
+    "active": true,
+    "resources": ["payload/runtime.tar.gz", "payload/versions.json"],
+    "windows": { "nsis": { "installMode": "currentUser", "compression": "zlib" } },
+    "macOS": { "minimumSystemVersion": "13.5", "signingIdentity": "-" }
+  }
+}

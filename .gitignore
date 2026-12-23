@@ -1,0 +1,19 @@
+node_modules/
+.dist/
+src-tauri/payload/
+src-tauri/target/
+src-tauri/gen/
+generated-icons/
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db
+/docs/private/
+# Keep local signing material and per-user package credentials out of commits.
+*.key
+*.pem
+*.p12
+*.pfx
+*.keychain-db
+.npmrc

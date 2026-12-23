@@ -1,0 +1,50 @@
+{
+  "upstream": {
+    "@agegr/pi-web": "0.23.0",
+    "@earendil-works/pi-coding-agent": "1.10.0"
+  },
+  "inheritedFrom": {
+    "@agegr/pi-web": ["@earendil-works/pi-coding-agent", "semver", "parse5"],
+    "@earendil-works/pi-coding-agent": ["minimatch", "semver"]
+  },
+  "npm": [
+    {
+      "package": "parse5", "version": "7.3.0", "severity": "high",
+      "advisory": "GHSA-wp8c-jm64-5g84", "status": "upstream-pending",
+      "reason": "Pi Web also embeds parser code in compiled assets.",
+      "resolution": "Verify a rebuilt Pi Web release with a fixed parser, not just a lockfile change."
+    },
+    {
+      "package": "semver", "version": "7.8.5", "severity": "moderate",
+      "advisory": "GHSA-rfgr-cjwv-66j6", "status": "upstream-pending",
+      "reason": "The supported Pi Web and SDK dependency graph contains this version.",
+      "resolution": "Recheck the paired upstream release and https://github.com/earendil-works/pi/issues/13277."
+    },
+    {
+      "package": "minimatch", "version": "11.0.9", "severity": "low",
+      "advisory": "GHSA-3924-r96c-gp9w", "status": "upstream-pending",
+      "reason": "The pinned SDK brings in this version.",
+      "resolution": "Verify the next supported Pi Web/SDK pair and https://github.com/earendil-works/pi/issues/12870."
+    }
+  ],
+  "rust": [
+    {
+      "package": "zbus_names", "version": "4.3.5", "kind": "unmaintained",
+      "advisory": "RUSTSEC-2026-0371", "status": "acknowledged",
+      "reason": "Unmaintained D-Bus name types in the locked Rust graph.",
+      "resolution": "Monitor upstream replacement and rerun cargo audit after lock changes."
+    },
+    {
+      "package": "zvariant", "version": "5.15.1", "kind": "unmaintained",
+      "advisory": "RUSTSEC-2026-0370", "status": "acknowledged",
+      "reason": "Unmaintained serialization dependency in the locked Rust graph.",
+      "resolution": "Monitor upstream replacement and rerun cargo audit after lock changes."
+    },
+    {
+      "package": "zvariant_derive", "version": "5.15.1", "kind": "unmaintained",
+      "advisory": "RUSTSEC-2026-0372", "status": "acknowledged",
+      "reason": "Unmaintained derive dependency in the locked Rust graph.",
+      "resolution": "Monitor upstream replacement and rerun cargo audit after lock changes."
+    }
+  ]
+}

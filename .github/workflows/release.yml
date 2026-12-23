@@ -1,0 +1,99 @@
+name: Stage desktop release
+on:
+  push:
+    # Branches and tags are OR filters. Never add a branches filter here.
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.ref_type == 'tag' && github.event.created && !github.event.deleted && !github.event.forced && !github.event.repository.fork
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.gate.outputs.commit }}
+      annotation: ${{ steps.gate.outputs.annotation }}
+    steps:
+      # A tag has no source branch. Run the gate from main, not the tag's tree.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Require a new annotated release tag on the exact main HEAD
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node packaging/release.mjs validate
+
+  security:
+    needs: validate
+    uses: ./.github/workflows/security.yml
+
+  build:
+    needs: [validate, security]
+    uses: ./.github/workflows/distribute.yml
+    with:
+      commit: ${{ needs.validate.outputs.commit }}
+
+  draft:
+    needs: [validate, build]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      subjects: ${{ steps.draft.outputs.subjects }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.validate.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          digest-mismatch: error
+          pattern: pi-desktop-*-${{ github.run_number }}
+          path: .dist/artifacts
+      - name: Verify all packages, generate checksums and stage a draft only
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_TAG_OBJECT: ${{ needs.validate.outputs.annotation }}
+        run: node packaging/release.mjs draft
+
+  provenance:
+    # Public GitHub attestations are transparent. Never publish private build metadata.
+    if: github.event.repository.visibility == 'public'
+    needs: draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      # No checkout or build code in the OIDC job. Only previously verified digests.
+      - name: Restore verified SHA-256 subjects
+        env:
+          SUBJECTS: ${{ needs.draft.outputs.subjects }}
+        run: |
+          test -n "$SUBJECTS"
+          printf '%s' "$SUBJECTS" | base64 --decode > subjects.txt
+          test "$(wc -l < subjects.txt)" -eq 4
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: subjects.txt
+          create-storage-record: false

@@ -1,0 +1,8 @@
+# Request maintainer review for build, release and trust-boundary changes.
+/.github/ @hydropump5
+/packaging/ @hydropump5
+/runtime/ @hydropump5
+/package*.json @hydropump5
+/src-tauri/ @hydropump5
+/tests/ @hydropump5
+/ui/ @hydropump5

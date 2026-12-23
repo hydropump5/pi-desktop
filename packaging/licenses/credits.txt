@@ -1,0 +1,70 @@
+Source access and acknowledgements
+
+Pi Web 0.23.0 — agegr, MIT
+https://github.com/agegr/pi-web/tree/3e8d655b87823bc652154f357b269d9981085452
+The bundled Next configuration is converted from TypeScript to JavaScript. Unused build tools, documentation and source maps are omitted from the runtime. The Pi SDK is from Earendil Inc., MIT; the example game overlay is omitted. SDK source:
+https://github.com/earendil-works/pi/tree/23b38e60d3506a7fefc2b31db65e680f4d7a8350
+Node.js: https://nodejs.org/dist/v24.24.0/
+npm: https://github.com/npm/cli/tree/v11.21.3
+Tauri: https://github.com/tauri-apps/tauri
+
+Mozilla Public License 2.0 (MPL)
+The following components are available in source form under the MPL. The license text is included in these notices. Obtain the covered source using these URLs:
+
+option-ext 0.2.0 (unmodified Rust source):
+https://static.crates.io/crates/option-ext/option-ext-0.2.0.crate
+https://github.com/soc/option-ext/tree/272f22fc9ea1ac6b08f01704af52c4ac338df4e2
+
+web-push 3.6.7 (source also included in node_modules/web-push/src):
+https://registry.npmjs.org/web-push/-/web-push-3.6.7.tgz
+https://github.com/web-push-libs/web-push/tree/8d9ba1b33bfe0d73ccf3606c59ead4287f50e3b8
+
+@vercel/og 1.0.1 as bundled by Next.js 16.5.1:
+https://github.com/vercel/next.js/tree/v16.5.1/packages/next/src/compiled/@vercel/og
+https://registry.npmjs.org/@vercel/og/-/og-1.0.1.tgz
+The upstream archive includes JavaScript and TypeScript sources in the sourcesContent entries in dist/index.node.js.map and dist/index.edge.js.map. Next.js ships its own compiled copies. Source for the MPL-covered rendering dependencies:
+Satori 0.29.0 — https://github.com/vercel/satori/tree/b712d5b88a2e72495f5b8f3f0d97d52ee50d3836
+resvg-js 2.4.1 — https://github.com/thx/resvg-js/tree/2347b417e1955a6954223f1c17b815e177a01765
+
+Other licenses and credits
+
+The Rust standard library — The Rust Project Developers (https://thanks.rust-lang.org), MIT or Apache-2.0. See https://doc.rust-lang.org/std/ and https://github.com/rust-lang/rust/tree/master/library.
+
+Pi Web includes terminal and rendering components such as xterm.js, KaTeX and Mermaid. See the third-party notices for individual credits, including Noto Sans Mono and Geist font licenses.
+
+caniuse-lite 1.0.30001835 — Ben Briggs and contributors, based on Can I use data by Alexis Deveria and contributors. Data distributed as supplied in the npm package, without changes by Pi Desktop.
+https://github.com/browserslist/caniuse-lite · https://caniuse.com/
+Creative Commons Attribution 4.0: https://creativecommons.org/licenses/by/4.0/
+
+spdx-exceptions@2.5.0 — SPDX exception identifiers, unchanged. Copyright © 2010-2015 Linux Foundation and its Contributors. Licensed under the Creative Commons Attribution License 3.0 Unported. All other rights are expressly reserved. SPDX is a registered trademark of The Linux Foundation Corporation.
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/kemitchell/spdx-exceptions.json/tree/3aa64bec339abc6a3eca00c3436aaa7e154b8799
+
+spdx-license-ids@3.0.23 — Shinnosuke Watanabe, CC0-1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+https://github.com/jslicense/spdx-license-ids/tree/a2a975daf48bbc2afdc8e7c304405b44c656fd53
+
+AWS SDK for JavaScript Team — credential-provider-http, credential-provider-login and nested-clients. Apache License 2.0, see the shared AWS SDK license in these notices.
+https://github.com/aws/aws-sdk-js-v3
+
+DOMPurify: Apache-2.0 option. JSZip: MIT option. Mbed TLS: Apache-2.0 option. MIT is selected where offered for Tauri and its dual-licensed crates. Additional notices for platform libraries may be included even on systems where they are not installed.
+
+@npmcli/agent 4.0.2 — GitHub Inc., ISC
+https://github.com/npm/agent/tree/db7852869c74ceb8985d7c36b291a2e7a866741c
+
+Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+client-only 0.0.1 — React client component marker, MIT
+https://www.npmjs.com/package/client-only/v/0.0.1
+proxy-agent-negotiate 1.1.0 — Nathan Rajlich, MIT
+https://github.com/TooTallNate/proxy-agents/tree/b7e5f7ccce1a3ac5b339cc4c587974e8989cbc16/packages/negotiate
+objc2, block2, dispatch2 and framework bindings — Mads Marquart and contributors, MIT option. See also the objc2 licensing guidance below.
+https://github.com/madsmtm/objc2
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
