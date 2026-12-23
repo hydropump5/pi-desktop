@@ -67,9 +67,7 @@ fn status(code: u16, limited: bool) -> Result<()> {
         403 | 429 if limited || code == 429 => {
             Err("GitHub rate limit reached. Try again in an hour.")
         }
-        401 | 403 | 404 => {
-            Err("No public release accessible. Open GitHub and sign in to view private releases.")
-        }
+        401 | 403 | 404 => Err("No public release accessible. Check the releases page on GitHub."),
         _ => Err("GitHub could not complete the check. Try again later."),
     }
 }
