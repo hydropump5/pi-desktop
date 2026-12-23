@@ -33,6 +33,17 @@ test('invalid security records cannot broaden a baseline or override enforcement
   }
 });
 
+test('only a high upstream-pending npm record can be released with disclosure', async () => {
+  const { securityBaseline } = await import('../packaging/findings.mjs');
+  for (const status of ['investigating', 'acknowledged', 'upstream-pending', 'resolved']) {
+    for (const severity of ['high', 'critical']) {
+      const data = security();
+      Object.assign(data.npm[0], { status, severity });
+      assert.equal(securityBaseline(data).upstreamOnly.length, status === 'upstream-pending' && severity === 'high' ? 1 : 0);
+    }
+  }
+});
+
 test('licensing records require unique IDs, exact scopes and documented decisions', async () => {
   const { licensingBaseline } = await import('../packaging/findings.mjs');
   for (const mutate of [
