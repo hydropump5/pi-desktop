@@ -82,17 +82,21 @@ test('untrusted checks never stage artifacts; new tags require validation and a 
   assert.match(scan, /audit\.mjs upstream/);
 });
 
-test('staging templates isolate tag creation bypass from immutable tags and main', () => {
-  const template = (name, target, ref) => {
+test('admin contribution bypass never applies to main history or tags', () => {
+  const template = (name, target, ref, bypass = []) => {
     const data = JSON.parse(readFileSync(join(root, 'rulesets', `${name}.json`), 'utf8'));
     assert.equal(data.enforcement, 'disabled');
     assert.equal(data.target, target);
     assert.deepEqual(data.conditions.ref_name, { include: [ref], exclude: [] });
-    assert.deepEqual(data.bypass_actors, []);
+    assert.deepEqual(data.bypass_actors, bypass);
     return Object.fromEntries(data.rules.map(rule => [rule.type, rule.parameters]));
   };
-  const main = template('main', 'branch', 'refs/heads/main');
-  assert.ok('non_fast_forward' in main && 'deletion' in main);
+  const history = template('main-history', 'branch', 'refs/heads/main');
+  assert.deepEqual(Object.keys(history).sort(), ['deletion', 'non_fast_forward', 'required_linear_history']);
+  const main = template('main', 'branch', 'refs/heads/main', [
+    { actor_type: 'RepositoryRole', actor_id: 5, bypass_mode: 'always' },
+  ]);
+  assert.deepEqual(Object.keys(main).sort(), ['pull_request', 'required_status_checks']);
   assert.deepEqual(main.pull_request.allowed_merge_methods, ['squash']);
   assert.equal(main.required_status_checks.strict_required_status_checks_policy, true);
   assert.deepEqual(main.required_status_checks.required_status_checks.map(c => c.context).sort(), ['audit', 'check (ubuntu-22.04)']);
