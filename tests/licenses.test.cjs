@@ -108,8 +108,8 @@ test('flag a missing notice, lock drift, LGPL and example binaries only when pre
 
 test('supplements require a specific package, version, declaration and collected text', async () => {
   const { supplement } = await import('../packaging/notices.mjs');
-  const pkg = { name: '@earendil-works/pi-mcp', version: '1.10.0', license: 'MIT' };
-  const path = 'packaging/licenses/pi-sdk-1.10.0.txt';
+  const pkg = { name: '@earendil-works/pi-mcp', version: '1.11.0', license: 'MIT' };
+  const path = 'packaging/licenses/pi-sdk-1.11.0.txt';
   const texts = new Map([['digest', { labels: [path], text: 'SDK notice' }]]);
   assert.deepEqual(supplement(pkg, texts), { path, digest: 'digest' });
   for (const change of [{ name: '@earendil-works/pi-other' }, { version: '1.10.1' }, { license: 'ISC' }]) {

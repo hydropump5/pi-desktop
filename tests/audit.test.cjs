@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 
 function fixture() {
   const lock = { packages: {
-    'node_modules/@agegr/pi-web': { version: '0.23.0' },
-    'node_modules/@earendil-works/pi-coding-agent': { version: '1.10.0' },
+    'node_modules/@agegr/pi-web': { version: '0.25.0' },
+    'node_modules/@earendil-works/pi-coding-agent': { version: '1.11.0' },
     'node_modules/parse5': { version: '7.3.0' },
   } };
   const advisory = { name: 'parse5', severity: 'high', url: 'https://github.com/advisories/GHSA-wp8c-jm64-5g84' };
@@ -39,6 +39,7 @@ test('a changed advisory, version, path, upstream pin or invalid audit fails clo
     f => { f.finding.nodes.push('node_modules/nested/node_modules/parse5'); },
     f => { f.lock.packages['node_modules/parse5'].version = '8.0.0'; },
     f => { f.lock.packages['node_modules/@agegr/pi-web'].version = '0.24.0'; },
+    f => { f.lock.packages['node_modules/@earendil-works/pi-coding-agent'].version = '1.12.0'; },
     f => { f.report.error = 'registry unavailable'; },
     f => { f.report.metadata.vulnerabilities.total = 0; },
   ]) {

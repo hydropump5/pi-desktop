@@ -24,7 +24,7 @@ export function normalCrates(root, host) {
 }
 
 const piPackages = new Set(['agent-core', 'ai', 'codemode', 'coding-agent', 'mcp', 'schema', 'telemetry', 'tui']
-  .map(name => `@earendil-works/pi-${name}@1.10.0`));
+  .map(name => `@earendil-works/pi-${name}@1.11.0`));
 const aws = new Set(['@aws-sdk/credential-provider-http@3.973.2', '@aws-sdk/credential-provider-login@3.973.2', '@aws-sdk/nested-clients@3.998.10']);
 const credits = 'packaging/licenses/credits.txt';
 const supplements = 'packaging/licenses/supplements.txt';
@@ -42,7 +42,7 @@ export function supplement(pkg, texts) {
   const id = key(pkg);
   let label;
   if (verified.get(pkg.license)?.includes(id)) label = supplements;
-  if (piPackages.has(id) && pkg.license === 'MIT') label = 'packaging/licenses/pi-sdk-1.10.0.txt';
+  if (piPackages.has(id) && pkg.license === 'MIT') label = 'packaging/licenses/pi-sdk-1.11.0.txt';
   if (aws.has(id) && pkg.license === 'Apache-2.0') label = 'node_modules/@aws-sdk/client-bedrock-runtime/LICENSE';
   if ((id === 'spdx-exceptions@2.5.0' && pkg.license === 'CC-BY-3.0') ||
       (id === 'spdx-license-ids@3.0.23' && pkg.license === 'CC0-1.0')) label = credits;

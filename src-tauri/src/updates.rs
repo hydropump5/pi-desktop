@@ -283,11 +283,11 @@ mod tests {
         ] {
             let suffix = target(os, arch).unwrap();
             assert_eq!(
-                select(&release, &version("0.3.0"), suffix),
-                Ok(Some(version("0.4.0")))
+                select(&release, &version("0.4.0"), suffix),
+                Ok(Some(version("0.5.0")))
             );
-            assert_eq!(select(&release, &version("0.4.0"), suffix), Ok(None));
             assert_eq!(select(&release, &version("0.5.0"), suffix), Ok(None));
+            assert_eq!(select(&release, &version("0.6.0"), suffix), Ok(None));
         }
         assert!(target("macos", "x86_64").is_err());
         let suffix = target("windows", "x86_64").unwrap();
@@ -365,10 +365,10 @@ mod tests {
 
     #[test]
     fn preferences_survive_upgrade_but_previous_offer_does_not() {
-        let data = json!({"installed":"0.3.0","available":"0.4.0","automatic":true,"checked":100000,"attempted":100000});
-        let mut old = State::load(&data, &version("0.3.0"));
+        let data = json!({"installed":"0.4.0","available":"0.5.0","automatic":true,"checked":100000,"attempted":100000});
+        let mut old = State::load(&data, &version("0.4.0"));
         assert!(old.available.is_some() && !old.begin(true, 100001));
-        let new = State::load(&data, &version("0.4.0"));
+        let new = State::load(&data, &version("0.5.0"));
         assert!(new.automatic && new.checked.is_none() && new.available.is_none());
     }
 }

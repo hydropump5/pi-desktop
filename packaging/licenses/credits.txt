@@ -1,9 +1,9 @@
 Source access and acknowledgements
 
-Pi Web 0.23.0 — agegr, MIT
-https://github.com/agegr/pi-web/tree/3e8d655b87823bc652154f357b269d9981085452
-The bundled Next configuration is converted from TypeScript to JavaScript. Unused build tools, documentation and source maps are omitted from the runtime. The Pi SDK is from Earendil Inc., MIT; the example game overlay is omitted. SDK source:
-https://github.com/earendil-works/pi/tree/23b38e60d3506a7fefc2b31db65e680f4d7a8350
+Pi Web 0.25.0 — agegr, MIT
+https://github.com/agegr/pi-web/tree/167d493f94a52682f70fe63bbc918cd8792886b7
+The bundled Next configuration is converted from TypeScript to JavaScript. Unused build tools, documentation and source maps are omitted from the runtime. Pi SDK 1.11.0 is from Earendil Inc., MIT; the example game overlay is omitted. SDK source:
+https://github.com/earendil-works/pi/tree/968e93846beaa5c881d32ed95dd8b7be072e323f
 Node.js: https://nodejs.org/dist/v24.24.0/
 npm: https://github.com/npm/cli/tree/v11.21.3
 Tauri: https://github.com/tauri-apps/tauri

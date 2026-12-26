@@ -14,6 +14,13 @@ function fixture(t) {
   return dir;
 }
 
+test('the install script allowance follows only the exact Pi Web pin', () => {
+  const pkg = require('../package.json');
+  const allowances = Object.keys(pkg.allowScripts).filter(key => key.startsWith('@agegr/pi-web@'));
+  assert.deepEqual(allowances, [`@agegr/pi-web@${pkg.dependencies['@agegr/pi-web']}`]);
+  assert.equal(pkg.allowScripts[allowances[0]], true);
+});
+
 test('release bumps touch only desktop fields and preserve lockfile dependencies and line endings', async t => {
   const { versions, bump } = await import('../packaging/version.mjs');
   const dir = fixture(t);
