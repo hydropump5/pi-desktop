@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { versions } from './version.mjs';
-import { licensingBaseline } from './findings.mjs';
+import { disclosedNotices, licensingBaseline } from './findings.mjs';
 import { embeddedTexts, normalCrates, renderNotices, supplement, validateCredits } from './notices.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -122,9 +122,11 @@ export function stageProblems(runtime, lock) {
   return issues;
 }
 
-// Only these exact missing originals may warn in a non-release rehearsal.
+// Only these exact missing originals may warn in a non-release rehearsal. A release
+// accepts only the npm records awaiting upstream, which its notes disclose.
 // A resolved gap disappears automatically; other issues are never waived.
 const gapId = licensingBaseline();
+const disclosedIds = new Set(disclosedNotices().map(row => row.id));
 export function knownGap(host, pkg) {
   return gapId(host, pkg) !== undefined;
 }
@@ -135,8 +137,9 @@ export function verifyLegal(binary, documents, inventory, release) {
     const bytes = documents[name];
     assert.ok(bytes?.length && binary.includes(bytes), `Missing or stale embedded ${name}`);
   }
-  const failures = release ? inventory.issues : inventory.unexpected;
+  const failures = release ? inventory.issues.filter(issue => !inventory.disclosed.includes(issue)) : inventory.unexpected;
   assert.equal(failures.length, 0, `Distribution license review failed: ${failures.join('; ')}`);
+  if (release) for (const issue of inventory.disclosed) console.log(`::warning::Releasing without an original notice: ${issue}`);
 }
 
 export function report(stage, bundleDir) {
@@ -171,16 +174,18 @@ export function report(stage, bundleDir) {
   const missingText = missing.map(p => p.path ?? `cargo:${p.name}@${p.version}`);
   if ([...npm, ...components].some(p => !p.license)) issues.push('Undeclared component licenses require review.');
   const unexpected = [...issues];
+  const disclosed = [];
   if (!runtime) issues.push('Source inventory only; scan a post-pruning runtime with --stage PATH.');
   for (const pkg of missing) {
     const id = gapId(host, pkg);
     const issue = `[${id ?? 'unexpected'}] Confirm original notice: ${pkg.name}@${pkg.version} (${pkg.license}, ${pkg.path ?? 'Cargo'})`;
     issues.push(issue);
     if (!id) unexpected.push(issue);
+    if (disclosedIds.has(id)) disclosed.push(issue);
   }
   const output = join(root, '.dist/legal', runtime ? `${process.platform}-${process.arch}` : 'source');
   mkdirSync(output, { recursive: true });
-  const inventory = { pins, host, project: { npm: sourceLicense, cargo: project }, npm, crates, runtime, missingText, issues, unexpected };
+  const inventory = { pins, host, project: { npm: sourceLicense, cargo: project }, npm, crates, runtime, missingText, issues, unexpected, disclosed };
   writeFileSync(join(output, 'inventory.json'), JSON.stringify(inventory, null, 2) + '\n');
   const draft = ['DRAFT — NOT CLEARED FOR DISTRIBUTION',
     'Collected candidate texts, not a complete notice file. Cargo texts use the normal host dependency tree.',

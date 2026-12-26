@@ -100,3 +100,10 @@ export function licensingBaseline(data = read('licensing')) {
     return undefined;
   };
 }
+
+// Exact npm records with no upstream notice to include. A release may ship these,
+// but must list them. Rust records and every other status still block.
+export function disclosedNotices(data = read('licensing')) {
+  licensingBaseline(data);
+  return data.npm.filter(row => row.status === 'upstream-pending');
+}

@@ -136,6 +136,7 @@ test('first release needs no old tags and provenance covers exactly the verified
   build();
   const result = await run('draft');
   assert.equal(result.draft, true);
+  for (const name of ['client-only 0.0.1', 'proxy-agent-negotiate 1.1.0', '@npmcli/agent 4.0.2']) assert.ok(repo.draft.body.includes(`- ${name} (`), name);
   assert.equal(repo.uploads.size, 4);
   const expected = [...repo.uploads].map(([name, bytes]) => `${digest(bytes)}  ${name}\n`).join('');
   assert.equal(Buffer.from(result.subjects, 'base64').toString(), expected);
