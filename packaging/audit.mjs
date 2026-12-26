@@ -1,12 +1,13 @@
 // No npm install needed. Scope the review to the exact upstream graph, not a
-// vulnerability count. Nothing in this baseline exempts a release tag.
+// vulnerability count. A release tag accepts a high advisory only while its exact
+// record is upstream-pending; it is flagged here and in the release notes.
 import assert from 'node:assert/strict';
 import { readFileSync, appendFileSync } from 'node:fs';
 import { securityBaseline } from './findings.mjs';
 
 const web = '@agegr/pi-web';
 const sdk = '@earendil-works/pi-coding-agent';
-const { parents, upstream: pins, npm: expected, rust: unmaintained } = securityBaseline();
+const { parents, upstream: pins, npm: expected, rust: unmaintained, upstreamOnly } = securityBaseline();
 const levels = ['info', 'low', 'moderate', 'high', 'critical'];
 const version = (lock, name) => lock.packages[`node_modules/${name}`]?.version;
 
@@ -53,8 +54,11 @@ export function checkNpm(report, lock, status, release = false) {
     }
   }
   const count = compare(current, expected);
-  if (release && status !== 0) {
-    throw Error('High or critical advisory: release blocked, including known findings');
+  if (release) {
+    const severe = current.filter(item => / (high|critical) /.test(item));
+    const blocked = severe.filter(item => !upstreamOnly.includes(item));
+    if (blocked.length) throw Error(`Release blocked: ${blocked.join(', ')}`);
+    for (const item of severe) console.log(`::warning::Releasing with a known upstream advisory: ${item}`);
   }
   return count;
 }

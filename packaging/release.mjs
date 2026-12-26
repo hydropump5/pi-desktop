@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { appendFileSync, openAsBlob } from 'node:fs';
 import { join } from 'node:path';
 import { assemble } from './artifacts.mjs';
+import { securityBaseline } from './findings.mjs';
 import { checkTag, git } from './tag.mjs';
 import { stable, versions } from './version.mjs';
 import { disclosedNotices } from './findings.mjs';
@@ -60,12 +61,24 @@ async function stage(api, release, assets, marker, head) {
   return result;
 }
 
+function advisories() {
+  const known = securityBaseline().npm.map(item => item.split(' '));
+  if (!known.length) return '';
+  return `
+## Known upstream advisories
+These affect dependencies bundled with Pi Web and the Pi SDK. Fixes depend on upstream releases.
+
+${known.map(([pkg, severity, id]) =>
+    `- ${pkg} (${severity}): https://github.com/advisories/${id}`).join('\n')}
+`;
+}
+
 function notes(pins, changes, marker) {
   return `${changes.trim()}
 
 ## Bundled runtime
 Node.js ${pins.node} · Pi Web ${pins.piWeb} · Pi SDK ${pins.piSdk}
-
+${advisories()}
 ## Installation
 Quit Pi Desktop first. Check the downloaded package against \`SHA256SUMS.txt\`.
 

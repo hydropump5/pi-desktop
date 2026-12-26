@@ -16,11 +16,15 @@ function fixture() {
   return { lock, report, finding, advisory };
 }
 
-test('known npm findings are visible in development and still block a high-severity release', async () => {
+test('a high upstream-pending finding is flagged but does not block a release', async t => {
   const { checkNpm } = await import('../packaging/audit.mjs');
   const { report, lock } = fixture();
+  const log = t.mock.method(console, 'log', () => {});
+  const flagged = () => log.mock.calls.some(c => /::warning::Releasing with a known upstream advisory: parse5@7\.3\.0 high GHSA-wp8c-jm64-5g84/.test(c.arguments[0]));
   assert.equal(checkNpm(report, lock, 1), 1);
-  assert.throws(() => checkNpm(report, lock, 1, true), /release blocked/);
+  assert.equal(flagged(), false);
+  assert.equal(checkNpm(report, lock, 1, true), 1);
+  assert.equal(flagged(), true);
   report.vulnerabilities = {};
   Object.assign(report.metadata.vulnerabilities, { total: 0, high: 0 });
   assert.equal(checkNpm(report, lock, 0, true), 0);
@@ -41,6 +45,7 @@ test('a changed advisory, version, path, upstream pin or invalid audit fails clo
     const f = fixture();
     change(f);
     assert.throws(() => checkNpm(f.report, f.lock, 1));
+    assert.throws(() => checkNpm(f.report, f.lock, 1, true));
   }
 });
 

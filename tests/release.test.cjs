@@ -158,6 +158,7 @@ test('three-platform draft, interrupted upload, same-run recovery, checksums and
   const draft = await retry();
   assert.match(draft.body, /Changes since last release/);
   assert.match(draft.body, /Node.js .*Pi Web .*Pi SDK/);
+  assert.match(draft.body, /Known upstream advisories[^]*parse5@7\.3\.0 \(high\): https:\/\/github\.com\/advisories\/GHSA-wp8c-jm64-5g84/);
   const names = ['windows-x64-setup.exe', 'macos-arm64.dmg', 'linux-x64.AppImage'].map(s => `Pi-Desktop_${version}_${s}`);
   assert.deepEqual([...repo.uploads.keys()], [...names, 'SHA256SUMS.txt']);
   assert.equal(repo.uploads.get('SHA256SUMS.txt').toString(), names.map(n => `${digest(repo.uploads.get(n))}  ${n}\n`).join(''));

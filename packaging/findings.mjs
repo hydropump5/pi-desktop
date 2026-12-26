@@ -39,6 +39,7 @@ export function securityBaseline(data = read('security')) {
     for (const dep of deps) assert.match(dep, packageName);
   }
   const seen = new Set();
+  const upstreamOnly = [];
   function findings(rows, npm) {
     assert.ok(Array.isArray(rows));
     const known = [];
@@ -50,11 +51,14 @@ export function securityBaseline(data = read('security')) {
       if (npm) assert.ok(['info', 'low', 'moderate', 'high', 'critical'].includes(row.severity), 'Invalid severity');
       else assert.equal(row.kind, 'unmaintained');
       unique(seen, `${row.package}@${row.version} ${row.advisory}`);
-      if (active(row)) known.push(`${row.package}@${row.version} ${row.severity ?? row.kind} ${row.advisory}`);
+      const key = `${row.package}@${row.version} ${row.severity ?? row.kind} ${row.advisory}`;
+      if (active(row)) known.push(key);
+      // Only a high npm advisory awaiting an upstream fix may be disclosed instead of blocking a tag.
+      if (npm && row.severity === 'high' && row.status === 'upstream-pending') upstreamOnly.push(key);
     }
     return known;
   }
-  return { upstream: data.upstream, parents: data.inheritedFrom, npm: findings(data.npm, true), rust: findings(data.rust, false) };
+  return { upstream: data.upstream, parents: data.inheritedFrom, npm: findings(data.npm, true), rust: findings(data.rust, false), upstreamOnly };
 }
 
 export function licensingBaseline(data = read('licensing')) {
