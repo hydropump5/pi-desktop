@@ -25,7 +25,7 @@ test('invalid security records cannot broaden a baseline or override enforcement
     d => { d.npm[0].release = 'allow'; }, d => { d.npm[0].severity = 'unknown'; },
     d => { d.npm[0].advisory = '*'; }, d => { d.npm[0].status = 'accepted'; },
     d => { d.rust[0].kind = 'vulnerability'; }, d => { d.rust.push(d.rust[0]); },
-    d => { d.upstream['@agegr/pi-web'] = '^0.23.0'; }, d => { delete d.inheritedFrom; },
+    d => { d.upstream['@agegr/pi-web'] = '^0.25.0'; }, d => { delete d.inheritedFrom; },
   ]) {
     const data = security();
     mutate(data);

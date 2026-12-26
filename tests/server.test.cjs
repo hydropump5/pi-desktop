@@ -93,7 +93,18 @@ async function startServer(t, prepare = () => {}) {
 }
 
 test('real Pi Web starts privately, serves the UI and stops on stdin close', { timeout: 60000 }, async t => {
+  // Both files must survive pruning and be writable in the extracted runtime.
+  const next = join(process.env.PI_DESKTOP_TEST_RUNTIME || root, 'node_modules/@agegr/pi-web/.next');
+  const manifest = () => JSON.parse(readFileSync(join(next, 'prerender-manifest.json'), 'utf8')).preview;
+  const props = () => JSON.parse(readFileSync(join(next, 'server/preview-props.json'), 'utf8'));
+  const before = [manifest(), props()];
   const { url, cookie, child, exited } = await startServer(t);
+  const preview = manifest(), server = props();
+  for (const key of ['previewModeId', 'previewModeSigningKey', 'previewModeEncryptionKey']) {
+    // Boolean assertions avoid printing secret values in failure logs.
+    assert.ok(typeof preview[key] === 'string' && preview[key].length > 0 && preview[key] === server[key], `Mismatched ${key}`);
+    assert.ok(before.every(previous => previous[key] !== preview[key]), `Stale ${key}`);
+  }
   const auth = cookie => fetch(`${url}/api/web-auth`, { headers: { cookie } }).then(r => r.json());
   assert.deepEqual(await auth(''), { enabled: true, authenticated: false });
   assert.equal((await fetch(`${url}/api/sessions`)).status, 401);

@@ -26,20 +26,31 @@ The manual GitHub workflow offers `windows-x64`, `macos-arm64`, `linux-x64` or `
 
 ## Upgrade procedure
 
-1. Select a reviewed Pi Web release. Inspect `npm view @agegr/pi-web@<version> dependencies` and update with `npm install --save-exact @agegr/pi-web@<version>`. Review any new install scripts and update pinned `allowScripts` entries in `package.json` before a clean `npm ci`. Do not force a newer SDK independently.
+1. Select a reviewed Pi Web release. Inspect `npm view @agegr/pi-web@<version> dependencies scripts` and update with `npm install --save-exact --package-lock-only --ignore-scripts @agegr/pi-web@<version>`. Review the lockfile and install scripts, then update the exact `allowScripts` entry in `package.json` before a clean `npm ci`. Do not force a newer SDK independently.
 2. For a Node update, review the desired Node LTS release, verify the official signed checksums from `https://nodejs.org/dist/v<VERSION>/`, and update the version and platform hashes in `packaging/node.json`. Recheck Node's macOS deployment target when changing major versions.
-3. Bump the desktop version with the commands below. A shell-only update may deliberately keep all runtime pins unchanged.
-4. Run tests, build and smoke-test each target. Confirm `versions.json` and test a real installation before sharing. For now, users quit Pi Desktop and run the Windows installer, replace the macOS app or swap in the new executable AppImage; there is no auto-updater. See [Desktop controls](../README.md#desktop-controls) for anonymous release checks.
+3. In the upgrade PR, refresh the [security findings](findings/security.json), [license evidence](LICENSING.md), credits, update fixtures and [release notes](../docs/release-notes.md). Verify any resolved advisory against the actual lockfile audit. Run `npm run version:check`, the [project checks](../README.md#checks) and a native build and smoke test. A shell-only update may deliberately keep the runtime pins unchanged.
+4. Require `audit` and `check (ubuntu-22.04)` on the current PR head. Squash merge, then sync `main`. Close a superseded dependency proposal only after verifying its intended fix is in the merged tree. Keep the desktop version bump in a separate PR.
 
 ## Tagged releases
 
 **No distribution builds on branch pushes or pull requests.** PRs to `main` run read-only Linux checks. Main pushes, PRs and weekly runs check source security. Manual checks and distribution builds never publish. Review the [release security runbook](SECURITY.md) before enabling releases.
+
+### Public stable release sequence
+
+A stable release is a published, non-prerelease `vX.Y.Z` selected as **Latest** on GitHub. A branch, tag, Actions artifact or draft alone is not an update. Stable describes the update channel, not OS signing or notarization. The maintainer publishes manually.
 
 ### Prepare and merge
 
 Run `npm run version:patch`, `npm run version:minor` or `npm run version:major` once. The command updates `package.json`, both root version fields in `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and only the `pi-desktop` package in `src-tauri/Cargo.lock`. No dependency resolution, commit, tag or push is performed. Run `npm run version:check`, review the diff, run `npm test` and merge the tested version change into `main`.
 
 On protected `main`, use a version-only PR, squash it with the exact commit subject `Release vX.Y.Z` (no PR suffix) and sync your checkout. For subsequent releases `npm run release:resume` can verify that single-parent bump and stop for `BUILD` before pushing its annotated tag. The public manager rejects direct version pushes. For a clean repository's first release use the manual path below, not a fabricated previous tag. Wait for a green `audit` on the reviewed commit **before** pushing any release tag.
+
+### Rehearse the reviewed commit
+
+1. Record the full squash commit SHA from the version PR. Confirm it is the current `main`, that both PR checks passed, and that `audit` passed on the merged SHA. Check the raw npm audit against the [security policy](SECURITY.md). Do not use an administrator bypass to skip failures.
+2. Run **Actions → Build desktop distributions → Run workflow** on `main`, target `all` (or `gh workflow run distribute.yml --ref main -f target=all`). Verify the run's head SHA before relying on it. Public workflow artifacts are accessible before publication; do not include confidential material.
+3. Require successful Windows x64, macOS ARM64 and Linux x64 jobs, including the runtime and notice checks. Review warnings against the exact [security](findings/security.json) and [licensing](findings/licensing.json) records. Check each downloaded artifact ZIP against its GitHub SHA-256 digest, compare installer payloads with the tested manifests and confirm the expected versions. Stop for any failed check, missing artifact, changed finding, digest mismatch or unexpected content.
+4. Recheck `main` before tagging. If it moved, stop and review the new candidate; never tag untested changes. Obtain explicit maintainer approval for the immutable public tag and draft workflow. The tagged workflow rebuilds everything; do not upload rehearsal files or reuse their checksums.
 
 ### Start a release
 
@@ -61,6 +72,12 @@ npm run release:tag
 4. In GitHub Releases, review the draft notes, download all three packages and `SHA256SUMS.txt`, and check `sha256sum -c SHA256SUMS.txt` (or `shasum -a 256 -c SHA256SUMS.txt` on macOS). For public builds, wait for the isolated provenance job and [verify all four attestations](SECURITY.md#provenance-and-signing). Test installation and upgrade, then publish manually. No automatic publication or updater is enabled.
 
 For transient failures use **Re-run failed jobs** on the original run before its artifacts expire. An interrupted upload can resume only for a matching draft from the same run, tag object and commit. No existing asset is overwritten; inspect any partial or conflicting uploads manually. A new commit needs a new version and tag. A failure never replaces Latest.
+
+### Review and publish
+
+- Confirm the GitHub release is still a draft, targets the recorded commit, and has exactly the three installers and `SHA256SUMS.txt`. Run `npm run release:verify -- vX.Y.Z FULL_REVIEWED_COMMIT_SHA` with the actual tag and the version PR's full squash SHA. This checks the downloaded files against GitHub, the checksum list and all four attestations. Do not publish on a verification failure.
+- Review the generated notes against the [user-facing notes](../docs/release-notes.md). Keep security advisories, missing notice disclosures, signing limitations and the workflow marker. Complete the [redistribution review](LICENSING.md) and test clean installation and upgrade from the previous release, including startup, shutdown, preferences and offline notices. A successful workflow is not an installation test.
+- For a stable release, the maintainer reviews the draft, leaves **Set as a pre-release** unchecked, selects **Latest** and clicks **Publish release**. Never publish automatically. Check the anonymous [latest release API](https://api.github.com/repos/hydropump5/pi-desktop/releases/latest) and downloads, then repeat provenance verification on a second machine. From the previous version, use **Settings → Updates → Check for updates** and confirm the right installer is offered; after a manual upgrade, confirm the offer clears. Back up the profile and quit the tray instance before installing.
 
 ## Installed data
 

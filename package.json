@@ -37,14 +37,14 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@agegr/pi-web": "0.23.0"
+    "@agegr/pi-web": "0.25.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.1",
     "yaml": "2.9.0"
   },
   "allowScripts": {
-    "@agegr/pi-web@0.23.0": true,
+    "@agegr/pi-web@0.25.0": true,
     "node-pty@1.2.0-beta.15": true,
     "protobufjs@7.6.6": true
   }

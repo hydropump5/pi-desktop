@@ -8,7 +8,7 @@ A Tauri 2 desktop window for [Pi Web](https://github.com/agegr/pi-web). The Rust
 
 **Updates:** Installation is manual. The app can check for newer public releases, but it cannot download or install them. See [Desktop controls](#desktop-controls) and [Distribution and upgrades](packaging/README.md).
 
-[Install](#install-a-preview) · [Run from source](#develop-against-the-pinned-version) · [Preview release notes](docs/release-notes.md) · [Contribute](CONTRIBUTING.md)
+[Install](#install-a-preview) · [Run from source](#develop-against-the-pinned-version) · [Release notes](docs/release-notes.md) · [Contribute](CONTRIBUTING.md)
 
 ![Pi Web's first-run workspace with options to start a project or open a folder](docs/screenshots/workspace.png)
 
@@ -16,7 +16,7 @@ A Tauri 2 desktop window for [Pi Web](https://github.com/agegr/pi-web). The Rust
 
 ## Install a preview
 
-Use the [release page](https://github.com/hydropump5/pi-desktop/releases) when a published build is available. If there is no release for your platform, [run from source](#develop-against-the-pinned-version). CI artifacts are test builds, not published releases.
+Use the [latest published release](https://github.com/hydropump5/pi-desktop/releases/latest) for installers. If there is no release for your platform, [run from source](#develop-against-the-pinned-version). CI artifacts are test builds, not published releases.
 
 Before upgrading, finish active work, back up your Pi profile securely and quit the app, including the tray instance. Choose the asset for your OS and CPU. If the release provides `SHA256SUMS.txt`, compare the downloaded file's SHA-256 with its entry using `Get-FileHash` (PowerShell), `shasum -a 256` (macOS) or `sha256sum` (Linux). Stop on a mismatch. A matching checksum alone does not verify publisher identity.
 
@@ -55,7 +55,7 @@ npm run runtime:smoke
 
 Outputs are under `src-tauri/target/release/bundle/`: Windows `nsis/*-setup.exe`, macOS `macos/Pi Desktop.app` and `dmg/*.dmg`, Linux `appimage/*.AppImage`. Do not distribute the bare Rust executable. These preview builds are not publisher-signed/notarized. For workflow build artifacts, use **Actions → Build desktop distributions → Run workflow** and select the platform. See [Distribution and upgrades](packaging/README.md).
 
-**Release automation:** Regular pushes, merges and version changes never start distribution builds. A new annotated `vX.Y.Z` tag on the current `main` commit must pass the security gate before the three builds can stage a **draft** for review. See [Tagged releases](packaging/README.md#tagged-releases) for the version commands, tag checks and publication procedure.
+**Release automation:** Regular pushes, merges and version changes never start distribution builds. A new annotated `vX.Y.Z` tag on the current `main` commit must pass the security gate before the three builds can stage a **draft** for review. See the [public stable release sequence](packaging/README.md#public-stable-release-sequence) for the version PR, three-platform rehearsal, tag checks and manual publication procedure.
 
 ### Run a Linux AppImage
 
@@ -79,7 +79,7 @@ npm ci
 npm run dev
 ```
 
-`npm run dev` uses `@agegr/pi-web@0.23.0` (Pi SDK 1.10.0) from the lockfile. The first Rust compile can take a few minutes. Quit the app (including the tray) to stop the server. Relaunch to switch modes; a second instance just focuses the first window.
+`npm run dev` uses `@agegr/pi-web@0.25.0` (Pi SDK 1.11.0) from the lockfile. The first Rust compile can take a few minutes. Quit the app (including the tray) to stop the server. Relaunch to switch modes; a second instance just focuses the first window.
 
 **Working on Pi Desktop from Pi Desktop:** `npm run dev` and `npm run dev:local` disable Tauri's file watcher so Rust edits do not restart the host and interrupt active agents. Quit and relaunch when ready to test a rebuild. For automatic restarts, use `npm run dev:watch` or `npm run dev:local:watch` only when no work depends on the running dev instance.
 

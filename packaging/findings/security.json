@@ -1,11 +1,11 @@
 {
   "upstream": {
-    "@agegr/pi-web": "0.23.0",
-    "@earendil-works/pi-coding-agent": "1.10.0"
+    "@agegr/pi-web": "0.25.0",
+    "@earendil-works/pi-coding-agent": "1.11.0"
   },
   "inheritedFrom": {
     "@agegr/pi-web": ["@earendil-works/pi-coding-agent", "semver", "parse5"],
-    "@earendil-works/pi-coding-agent": ["minimatch", "semver"]
+    "@earendil-works/pi-coding-agent": ["semver"]
   },
   "npm": [
     {
@@ -22,9 +22,9 @@
     },
     {
       "package": "minimatch", "version": "11.0.9", "severity": "low",
-      "advisory": "GHSA-3924-r96c-gp9w", "status": "upstream-pending",
-      "reason": "The pinned SDK brings in this version.",
-      "resolution": "Verify the next supported Pi Web/SDK pair and https://github.com/earendil-works/pi/issues/12870."
+      "advisory": "GHSA-3924-r96c-gp9w", "status": "resolved",
+      "reason": "Pi SDK 1.10.0 depended on minimatch 11.0.9.",
+      "resolution": "Pi Web 0.25.0 pins SDK 1.11.0 with minimatch 11.0.13. The lockfile audit no longer reports this advisory."
     }
   ],
   "rust": [
