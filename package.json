@@ -37,7 +37,7 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@agegr/pi-web": "0.23.0"
+    "@agegr/pi-web": "0.25.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.1",
