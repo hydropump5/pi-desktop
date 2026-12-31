@@ -1,10 +1,17 @@
-//! Discovery only. Checking cannot download, verify or install a package.
+//! Checking cannot start a transfer. Only a fixed Settings action can request a download.
+mod activity;
+mod download;
 mod offer;
 
 use offer::{select, target, Offer, Result, INVALID};
 use semver::Version;
 use serde_json::{json, Value};
-use std::{fs, path::PathBuf, sync::Mutex, time::Duration};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 use tauri::{AppHandle, Manager};
 
 const LATEST: &str = "https://api.github.com/repos/hydropump5/pi-desktop/releases/latest";
@@ -80,6 +87,12 @@ async fn discover(installed: &Version) -> Result<Option<Offer>> {
     select(&latest().await?, installed, platform)
 }
 
+enum Review {
+    Unchecked,
+    Checking,
+    Snapshot(&'static str),
+}
+
 // Only a successful check in this process can carry an offer. A cached version
 // is useful for the badge, but is never enough to reconstruct a candidate.
 #[derive(Default)]
@@ -90,6 +103,17 @@ enum Phase {
     Checking(Option<Version>),
     Current,
     Available(Offer),
+    Transfer {
+        offer: Arc<Offer>,
+        task: tauri::async_runtime::JoinHandle<()>,
+        // None means both assets arrived and native verification is running.
+        received: Option<u64>,
+    },
+    Ready {
+        offer: Arc<Offer>,
+        verified: download::Verified,
+        review: Review,
+    },
     Failed {
         previous: Option<Version>,
         message: &'static str,
@@ -101,6 +125,7 @@ impl Phase {
         match self {
             Self::Idle | Self::Current => None,
             Self::Available(offer) => Some(&offer.version),
+            Self::Transfer { offer, .. } | Self::Ready { offer, .. } => Some(&offer.version),
             Self::Cached(last) | Self::Checking(last) | Self::Failed { previous: last, .. } => {
                 last.as_ref()
             }
@@ -114,6 +139,7 @@ struct State {
     attempted: i64,
     checked: Option<i64>,
     phase: Phase,
+    downloads_enabled: bool,
     save_failed: bool,
 }
 
@@ -165,9 +191,138 @@ impl State {
             Phase::Failed { message, .. } => Some(*message),
             _ => None,
         };
-        json!({"automatic":self.automatic,"checking":matches!(self.phase, Phase::Checking(_)),
+        let mut view = json!({"automatic":self.automatic,"checking":matches!(self.phase, Phase::Checking(_)),
             "checked":self.checked, "available":self.phase.available().map(ToString::to_string),
-            "error":error, "saveFailed":self.save_failed,"simulated":simulated()})
+            "error":error, "saveFailed":self.save_failed,"simulated":simulated()});
+        if let Some((_, size)) = self.downloadable() {
+            view["transfer"] = json!({"state":"available", "size":size});
+        } else if let Phase::Transfer {
+            offer, received, ..
+        } = &self.phase
+        {
+            view["transfer"] = json!({
+                "state":if received.is_some() {"downloading"} else {"verifying"},
+                "received":received, "size":offer.candidate.as_ref().unwrap().package.size
+            });
+        } else if let Phase::Ready {
+            verified, review, ..
+        } = &self.phase
+        {
+            let message = match review {
+                Review::Unchecked => "Finish active work and save your changes before restarting.",
+                Review::Checking => "Rechecking the release and looking for active work…",
+                Review::Snapshot(message) => message,
+            };
+            view["transfer"] = json!({"state":"ready", "size":verified.bytes.len(),
+                "reviewing":matches!(review, Review::Checking), "review":message});
+        }
+        view
+    }
+
+    fn downloadable(&self) -> Option<(&Offer, u64)> {
+        let Phase::Available(offer) = &self.phase else {
+            return None;
+        };
+        let candidate = offer.candidate.as_ref()?;
+        (self.downloads_enabled && candidate.bundle == download::TARGET)
+            .then_some((offer, candidate.package.size))
+    }
+
+    fn start_download(
+        &mut self,
+        spawn: impl FnOnce(Arc<Offer>) -> tauri::async_runtime::JoinHandle<()>,
+    ) -> bool {
+        let Some((offer, _)) = self.downloadable() else {
+            return false;
+        };
+        // A fresh identity per attempt, including immediate retries of an identical offer.
+        let offer = Arc::new(offer.clone());
+        self.phase = Phase::Transfer {
+            task: spawn(offer.clone()),
+            offer,
+            received: Some(0),
+        };
+        true
+    }
+
+    fn progress(&mut self, attempt: &Arc<Offer>, count: Option<u64>) -> bool {
+        let Phase::Transfer {
+            offer, received, ..
+        } = &mut self.phase
+        else {
+            return false;
+        };
+        if !Arc::ptr_eq(offer, attempt) {
+            return false;
+        }
+        *received = count;
+        true
+    }
+
+    fn complete(&mut self, attempt: Arc<Offer>, result: Result<download::Verified>) -> bool {
+        let Phase::Transfer { offer, .. } = &self.phase else {
+            return false;
+        };
+        if !Arc::ptr_eq(offer, &attempt) {
+            return false;
+        }
+        self.phase = match result {
+            Ok(verified) => Phase::Ready {
+                offer: attempt,
+                verified,
+                review: Review::Unchecked,
+            },
+            Err(message) => Phase::Failed {
+                previous: Some(attempt.version.clone()),
+                message,
+            },
+        };
+        true
+    }
+
+    fn begin_review(&mut self) -> Option<Arc<Offer>> {
+        let Phase::Ready { offer, review, .. } = &mut self.phase else {
+            return None;
+        };
+        if matches!(review, Review::Checking) {
+            return None;
+        }
+        *review = Review::Checking;
+        Some(offer.clone())
+    }
+
+    fn finish_review(&mut self, attempt: &Arc<Offer>, result: Result<&'static str>) {
+        let Phase::Ready { offer, review, .. } = &mut self.phase else {
+            return;
+        };
+        if !Arc::ptr_eq(offer, attempt) || !matches!(review, Review::Checking) {
+            return;
+        }
+        match result {
+            Ok(message) => *review = Review::Snapshot(message),
+            Err(message) => {
+                self.phase = Phase::Failed {
+                    previous: Some(offer.version.clone()),
+                    message,
+                }
+            }
+        }
+    }
+
+    fn discard(&mut self) {
+        let offer = match &self.phase {
+            Phase::Transfer {
+                offer,
+                task,
+                received: Some(_),
+            } => {
+                task.abort();
+                offer
+            }
+            Phase::Ready { offer, .. } => offer,
+            _ => return,
+        };
+        self.phase = Phase::Available(offer.as_ref().clone());
     }
 
     fn save(&mut self, app: &AppHandle) {
@@ -182,7 +337,7 @@ impl State {
 
     fn begin(&mut self, startup: bool, time: i64) -> bool {
         let elapsed = time.saturating_sub(self.attempted);
-        if matches!(self.phase, Phase::Checking(_))
+        if matches!(self.phase, Phase::Checking(_) | Phase::Transfer { .. })
             || (startup && (!self.automatic || (0..21600).contains(&elapsed)))
         {
             return false;
@@ -214,7 +369,9 @@ pub fn init(app: &AppHandle) {
         .and_then(|p| fs::read(p).ok())
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or(Value::Null);
-    app.manage(Mutex::new(State::load(&data, &app.package_info().version)));
+    let mut state = State::load(&data, &app.package_info().version);
+    state.downloads_enabled = download::enable(app);
+    app.manage(Mutex::new(state));
     check(app, true);
 }
 
@@ -241,6 +398,81 @@ pub fn automatic(app: &AppHandle, enabled: bool) {
     s.automatic = enabled;
     s.save(app);
     drop(s);
+    render(app);
+}
+
+pub fn download(app: &AppHandle) {
+    let state = app.state::<Mutex<State>>();
+    let mut s = state.lock().unwrap();
+    s.start_download(|offer| {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let state = app.state::<Mutex<State>>();
+            let result = download::run(&app, &offer, |count| {
+                if state.lock().unwrap().progress(&offer, count) {
+                    render(&app);
+                }
+            })
+            .await;
+            if state.lock().unwrap().complete(offer, result) {
+                render(&app);
+            }
+        })
+    });
+    drop(s);
+    render(app);
+}
+
+fn supervised_session(app: &AppHandle) -> Result<reqwest::header::HeaderValue> {
+    let runtime = app.state::<Mutex<Option<crate::runtime::Runtime>>>();
+    let (cookie, processes) = runtime
+        .lock()
+        .unwrap()
+        .as_mut()
+        .and_then(crate::runtime::Runtime::update_session)
+        .ok_or(activity::UNKNOWN)?;
+    activity::processes(processes)?;
+    Ok(cookie)
+}
+
+async fn review(app: &AppHandle, offer: &Offer) -> Result<&'static str> {
+    match discover(&app.package_info().version).await {
+        Ok(current) if current.as_ref() != Some(offer) => return Err(download::CHANGED),
+        Err(message) => return Ok(message),
+        _ => (),
+    }
+    // No state lock across either network request. Check the job again after the snapshots.
+    let cookie = match supervised_session(app) {
+        Ok(cookie) => cookie,
+        Err(message) => return Ok(message),
+    };
+    if let Err(message) = activity::check(crate::runtime::PORT, cookie).await {
+        return Ok(message);
+    }
+    Ok(match supervised_session(app) {
+        Ok(_) => "No active work detected at the last check. Save any unsent messages and unsaved changes.",
+        Err(message) => message,
+    })
+}
+
+// An informational snapshot only. Never carry a successful result forward as consent.
+pub fn review_restart(app: &AppHandle) {
+    let attempt = app.state::<Mutex<State>>().lock().unwrap().begin_review();
+    let Some(offer) = attempt else { return };
+    render(app);
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let result = review(&app, &offer).await;
+        app.state::<Mutex<State>>()
+            .lock()
+            .unwrap()
+            .finish_review(&offer, result);
+        render(&app);
+    });
+}
+
+pub fn discard(app: &AppHandle) {
+    app.state::<Mutex<State>>().lock().unwrap().discard();
     render(app);
 }
 
@@ -520,6 +752,97 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn only_fresh_windows_pairs_in_eligible_builds_can_start_a_download() {
+        let installed = version("0.4.0");
+        let mut s = State::default();
+        let denied = |s: &mut State| {
+            assert!(s.view().get("transfer").is_none());
+            assert!(!s.start_download(|_| panic!("unexpected transfer")));
+        };
+        denied(&mut s);
+        s.begin(false, 1);
+        s.finish(windows(&with_pair("windows-x64-setup.exe")), 2);
+        denied(&mut s);
+        s.downloads_enabled = true;
+        assert_eq!(
+            s.view()["transfer"],
+            json!({"state":"available","size":1024})
+        );
+        let mut cached = State::load(&s.preferences(&installed), &installed);
+        cached.downloads_enabled = true;
+        denied(&mut cached);
+        s.begin(false, 3);
+        denied(&mut s);
+        s.finish(windows(&fixture()), 4);
+        denied(&mut s);
+        s.begin(false, 5);
+        s.finish(
+            select(
+                &with_pair("linux-x64.AppImage"),
+                &installed,
+                target("linux", "x86_64").unwrap(),
+            ),
+            6,
+        );
+        denied(&mut s);
+    }
+
+    #[test]
+    fn cancelled_attempt_cannot_replace_a_retry_and_errors_drop_authority() {
+        let mut s = State {
+            downloads_enabled: true,
+            ..State::default()
+        };
+        s.begin(false, 10);
+        s.finish(windows(&with_pair("windows-x64-setup.exe")), 11);
+        let installed = version("0.4.0");
+        let prefs = s.preferences(&installed);
+        let start = |s: &mut State| {
+            let (sender, receiver) = std::sync::mpsc::channel::<()>();
+            assert!(
+                s.start_download(|_| tauri::async_runtime::spawn(async move {
+                    // A cancelled worker must actually drop its in-flight future.
+                    let _guard = sender;
+                    std::future::pending().await
+                }))
+            );
+            let Phase::Transfer { offer, .. } = &s.phase else {
+                panic!()
+            };
+            (offer.clone(), receiver)
+        };
+        let (first, stopped) = start(&mut s);
+        assert!(!s.start_download(|_| panic!("duplicate")));
+        assert!(!s.begin(false, 12));
+        assert!(s.progress(&first, Some(500)));
+        assert_eq!(
+            s.view()["transfer"],
+            json!({"state":"downloading","received":500,"size":1024})
+        );
+        assert_eq!(s.preferences(&installed), prefs);
+        assert!(!s.view().to_string().contains("https://"));
+        s.discard();
+        assert_eq!(
+            stopped.recv_timeout(Duration::from_secs(3)),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
+        );
+        assert_eq!(s.view()["transfer"]["state"], "available");
+        let (retry, _) = start(&mut s);
+        assert!(!s.progress(&first, None));
+        assert!(!s.complete(first, Err("stale failure")));
+        assert!(s.progress(&retry, None));
+        assert_eq!(s.view()["transfer"]["state"], "verifying");
+        if let Phase::Transfer { task, .. } = &s.phase {
+            task.abort();
+        }
+        assert!(s.complete(retry, Err("bad signature")));
+        assert_eq!(s.view()["error"], "bad signature");
+        assert!(s.view().get("transfer").is_none());
+        assert_eq!(s.preferences(&installed), prefs);
+        assert!(!s.start_download(|_| panic!("retry without a new check")));
     }
 
     #[test]

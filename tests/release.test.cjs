@@ -181,6 +181,10 @@ test('three-platform draft, interrupted upload, same-run recovery, checksums and
   assert.match(draft.body, /Changes since last release/);
   assert.match(draft.body, /Node.js .*Pi Web .*Pi SDK/);
   assert.match(draft.body, /Known upstream advisories[^]*parse5@7\.3\.0 \(high\): https:\/\/github\.com\/advisories\/GHSA-wp8c-jm64-5g84/);
+  for (const id of ['GHSA-p9q2-3w37-w9wr', 'GHSA-69rp-mmxg-f33g', 'GHSA-x3pc-7mcg-p4r2']) {
+    assert.ok(draft.body.includes(`minimatch@11.0.13 (moderate): https://github.com/advisories/${id}`));
+  }
+  assert.doesNotMatch(draft.body, /GHSA-3924-r96c-gp9w/);
   const names = ['windows-x64-setup.exe', 'macos-arm64.dmg', 'linux-x64.AppImage'].map(s => `Pi-Desktop_${version}_${s}`);
   const signature = `${names[0]}.sig`;
   names.push(signature);

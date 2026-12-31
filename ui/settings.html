@@ -69,12 +69,23 @@
       <section>
         <h3 id="status" role="status">Not checked yet</h3>
         <p id="last"></p>
-        <button class="button" id="check" disabled>Check for updates</button>
+        <div id="transfer" hidden>
+          <progress id="progress" aria-label="Update download" hidden></progress>
+          <p id="transfer-detail"></p>
+          <p id="restart-status" role="status" hidden></p>
+        </div>
+        <div class="update-actions">
+          <button class="button" id="download" hidden>Download update</button>
+          <button class="button" id="review-restart" hidden>Check for active work</button>
+          <a class="button secondary" id="later" href="settings.html?close" hidden>Later</a>
+          <button class="button secondary" id="discard" hidden>Cancel</button>
+          <button class="button" id="check" disabled>Check for updates</button>
+        </div>
         <label><input type="checkbox" id="automatic" disabled> Check for updates on startup</label>
         <p id="save-error" role="alert" hidden>Could not save update settings. Changes may be lost on restart.</p>
       </section>
       <section>
-        <p id="manual">Checks only see public releases and never install updates. Compare versions before installing.</p>
+        <p id="manual">Checking never downloads an installer. Downloads never install automatically.</p>
         <a id="releases">Release notes and installers ↗</a>
       </section>
     </article>

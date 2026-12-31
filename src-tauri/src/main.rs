@@ -121,6 +121,12 @@ fn main() {
                 let mut lines = BufReader::new(output).lines();
                 let message = match lines.next() {
                     Some(Ok(line)) if line.starts_with("v1.") => {
+                        #[cfg(windows)]
+                        if cfg!(all(feature = "custom-protocol", target_arch = "x86_64")) {
+                            if let Some(runtime) = app.state::<Mutex<Option<Runtime>>>().lock().unwrap().as_mut() {
+                                runtime.remember_session(&line);
+                            }
+                        }
                         if open_session(&window, line).is_err() {
                             "The window could not open the authenticated session.".to_string()
                         } else {

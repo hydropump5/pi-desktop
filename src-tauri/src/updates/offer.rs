@@ -37,7 +37,7 @@ pub(super) fn target(os: &str, arch: &str) -> Result<Target> {
     })
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Offer {
     pub version: Version,
     // None is the normal manual-only release. Never persist an unverified candidate.
@@ -45,7 +45,7 @@ pub(super) struct Offer {
 }
 
 // Compare the whole offer on refresh, not just the version: assets can be replaced under a tag.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Candidate {
     pub release_id: u64,
     pub bundle: &'static str,
@@ -53,7 +53,7 @@ pub(super) struct Candidate {
     pub signature: Asset,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Asset {
     pub id: u64,
     pub size: u64,

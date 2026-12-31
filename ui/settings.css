@@ -36,8 +36,13 @@ a { color: var(--accent); text-underline-offset: .18em; }
 .button { display: inline-block; padding: .48rem .9rem; border-radius: .5rem; color: var(--contrast); background: var(--accent); text-decoration: none; font-weight: 600; }
 .button:hover { text-decoration: underline; }
 #releases { display: inline-block; margin-top: .65rem; }
-#check { font: inherit; font-weight: 600; border: 0; margin: .85rem 0; cursor: pointer; }
-#check:disabled { opacity: .65; cursor: wait; }
+.update-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .85rem 0; }
+.update-actions button { font: inherit; font-weight: 600; cursor: pointer; }
+.update-actions button:not(.secondary) { border: 0; }
+.update-actions [hidden] { display: none; }
+.update-actions button:disabled { opacity: .65; cursor: wait; }
+#transfer { margin-top: .65rem; font-variant-numeric: tabular-nums; }
+#progress { width: 100%; accent-color: var(--accent); }
 #updates label { display: block; font-size: .94rem; }
 #updates input { accent-color: var(--accent); vertical-align: middle; }
 #badge { border-radius: 1rem; font-size: .75rem; padding: .12rem .45rem; background: var(--accent); color: var(--contrast); }

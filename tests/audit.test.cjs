@@ -31,6 +31,32 @@ test('a high upstream-pending finding is flagged but does not block a release', 
   assert.throws(() => checkNpm(report, lock, 1), /exit status/);
 });
 
+test('only the reviewed minimatch findings inherited through the pinned SDK pass', async () => {
+  const { checkNpm } = await import('../packaging/audit.mjs');
+  const { report, lock } = fixture();
+  const sdk = '@earendil-works/pi-coding-agent';
+  lock.packages['node_modules/minimatch'] = { version: '11.0.13' };
+  const via = ['GHSA-p9q2-3w37-w9wr', 'GHSA-69rp-mmxg-f33g', 'GHSA-x3pc-7mcg-p4r2'].map(id =>
+    ({ name: 'minimatch', severity: 'moderate', url: `https://github.com/advisories/${id}` }));
+  const findings = report.vulnerabilities;
+  findings.minimatch = { name: 'minimatch', nodes: ['node_modules/minimatch'], severity: 'moderate', isDirect: false, via };
+  findings[sdk] = { name: sdk, nodes: [`node_modules/${sdk}`], severity: 'moderate', isDirect: false, via: ['minimatch'] };
+  findings['@agegr/pi-web'].via.push(sdk);
+  Object.assign(report.metadata.vulnerabilities, { moderate: 2, total: 4 });
+  for (const release of [false, true]) {
+    assert.equal(checkNpm(report, lock, 1, release), 4);
+    findings['@agegr/pi-web'].via.push('minimatch');
+    assert.throws(() => checkNpm(report, lock, 1, release), /Unexpected advisory chain/);
+    findings['@agegr/pi-web'].via.pop();
+    via.push({ ...via[0], url: 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc' });
+    assert.throws(() => checkNpm(report, lock, 1, release), /require review/);
+    via.pop();
+    lock.packages['node_modules/minimatch'].version = '11.0.14';
+    assert.throws(() => checkNpm(report, lock, 1, release), /require review/);
+    lock.packages['node_modules/minimatch'].version = '11.0.13';
+  }
+});
+
 test('a changed advisory, version, path, upstream pin or invalid audit fails closed', async () => {
   const { checkNpm } = await import('../packaging/audit.mjs');
   for (const change of [
