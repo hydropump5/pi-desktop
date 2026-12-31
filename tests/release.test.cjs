@@ -66,7 +66,12 @@ async function fixture(t) {
       mkdirSync(bundle, { recursive: true });
       mkdirSync(join(folder(target), 'src-tauri/payload'), { recursive: true });
       const file = Buffer.alloc(1024);
-      if (platform === 'win32-x64') file.write('MZ');
+      if (platform === 'win32-x64') {
+        file.write('MZ');
+        // The signing job owns cryptographic verification. Simulate its two outputs.
+        env.WINDOWS_SHA256 = digest(file);
+        env.WINDOWS_SIGNATURE = Buffer.from('test signer output').toString('base64');
+      }
       if (platform === 'darwin-arm64') file.write('koly', 512);
       if (platform === 'linux-x64') file.write('7f454c4602010100414902000000000003003e00', 'hex');
       writeFileSync(join(bundle, `Pi Desktop_${version}_${suffix}`), file);
@@ -120,6 +125,23 @@ test('incomplete jobs, duplicate installers or inconsistent payloads never write
   assert.deepEqual(repo.writes, []);
 });
 
+test('draft requires the verified signature output and the identical Windows EXE', async t => {
+  const { env, repo, run, build } = await fixture(t);
+  env.EXPECTED_TAG_OBJECT = (await run('validate')).annotation;
+  build();
+  const signature = env.WINDOWS_SIGNATURE;
+  delete env.WINDOWS_SIGNATURE;
+  await assert.rejects(run('draft'), /Missing or oversized Windows signature/);
+  env.WINDOWS_SIGNATURE = '../bad';
+  await assert.rejects(run('draft'), /Invalid Windows signature encoding/);
+  env.WINDOWS_SIGNATURE = signature;
+  delete env.WINDOWS_SHA256;
+  await assert.rejects(run('draft'), /Missing Windows signing digest/);
+  env.WINDOWS_SHA256 = '0'.repeat(64);
+  await assert.rejects(run('draft'), /differs from signed bytes/);
+  assert.deepEqual(repo.writes, []);
+});
+
 test('a replaced annotation during the build blocks assembly even on the same commit', async t => {
   const { env, repo, run, build } = await fixture(t);
   env.EXPECTED_TAG_OBJECT = (await run('validate')).annotation;
@@ -137,7 +159,7 @@ test('first release needs no old tags and provenance covers exactly the verified
   const result = await run('draft');
   assert.equal(result.draft, true);
   for (const name of ['client-only 0.0.1', 'proxy-agent-negotiate 1.1.0', '@npmcli/agent 4.0.2']) assert.ok(repo.draft.body.includes(`- ${name} (`), name);
-  assert.equal(repo.uploads.size, 4);
+  assert.equal(repo.uploads.size, 5);
   const expected = [...repo.uploads].map(([name, bytes]) => `${digest(bytes)}  ${name}\n`).join('');
   assert.equal(Buffer.from(result.subjects, 'base64').toString(), expected);
 });
@@ -160,6 +182,9 @@ test('three-platform draft, interrupted upload, same-run recovery, checksums and
   assert.match(draft.body, /Node.js .*Pi Web .*Pi SDK/);
   assert.match(draft.body, /Known upstream advisories[^]*parse5@7\.3\.0 \(high\): https:\/\/github\.com\/advisories\/GHSA-wp8c-jm64-5g84/);
   const names = ['windows-x64-setup.exe', 'macos-arm64.dmg', 'linux-x64.AppImage'].map(s => `Pi-Desktop_${version}_${s}`);
+  const signature = `${names[0]}.sig`;
+  names.push(signature);
+  assert.equal(repo.uploads.get(signature).toString(), env.WINDOWS_SIGNATURE);
   assert.deepEqual([...repo.uploads.keys()], [...names, 'SHA256SUMS.txt']);
   assert.equal(repo.uploads.get('SHA256SUMS.txt').toString(), names.map(n => `${digest(repo.uploads.get(n))}  ${n}\n`).join(''));
   const count = repo.writes.length;

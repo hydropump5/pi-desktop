@@ -22,7 +22,7 @@ Before upgrading, finish active work, back up your Pi profile securely and quit 
 
 | Platform | Installation |
 |---|---|
-| Windows x64 | Run the per-user `-setup.exe` installer. WebView2 setup may need internet access. |
+| Windows x64 | Run the per-user `-setup.exe` installer. The `.exe.sig`, when present, is an updater signature, not an installer. WebView2 setup may need internet access. |
 | macOS Apple Silicon | Open the `.dmg` and drag **Pi Desktop** into Applications. Intel Macs are not supported. |
 | Linux x64 | Download the `.AppImage`, [mark it executable and launch it](#run-a-linux-appimage). |
 

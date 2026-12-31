@@ -131,7 +131,7 @@ async function download(client, tag) {
   const release = findRelease(client, tag);
   console.log(`Verifying ${tag} (${release.draft ? 'draft' : 'published'}) · ${release.html_url}`);
   const dir = await downloadVerified(release, client);
-  console.log(`Verified three installers and SHA256SUMS.txt: ${dir}`);
+  console.log(`Verified release files and checksums: ${dir}. Run release:verify before publication.`);
 }
 
 async function follow(client, ask, tag, commit, wait = false) {

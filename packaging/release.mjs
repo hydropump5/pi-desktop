@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { appendFileSync, openAsBlob } from 'node:fs';
 import { join } from 'node:path';
-import { assemble } from './artifacts.mjs';
+import { assemble, requiresWindowsSignature } from './artifacts.mjs';
 import { securityBaseline } from './findings.mjs';
 import { checkTag, git } from './tag.mjs';
 import { stable, versions } from './version.mjs';
@@ -82,7 +82,7 @@ ${advisories()}
 ## Installation
 Quit Pi Desktop first. Check the downloaded package against \`SHA256SUMS.txt\`.
 
-- Windows x64: run the per-user setup executable. WebView2 is required.
+- Windows x64: run the per-user setup executable. WebView2 is required. The accompanying .sig is a Tauri updater signature, not a second installer or a Windows publisher signature.
 - macOS Apple Silicon: open the DMG and copy Pi Desktop to Applications.
 - Linux x64: mark the AppImage executable (\`chmod +x\`) and launch it.
 
@@ -109,7 +109,10 @@ export async function runRelease(mode, { api = github, env = process.env, root =
   assert.equal(tag, `v${pins.desktop}`, 'Tag must match the desktop version on main');
   assert.match(run, /^\d+$/);
   assert.match(number, /^\d+$/);
-  const assets = mode === 'draft' ? await assemble(join(root, '.dist/artifacts'), join(root, '.dist/release'), number, pins) : null;
+  assert.ok(requiresWindowsSignature(pins.desktop), 'Legacy releases cannot be restaged');
+  const assets = mode === 'draft' ? await assemble(join(root, '.dist/artifacts'), join(root, '.dist/release'), number, pins, {
+    sha256: env.WINDOWS_SHA256, signature: env.WINDOWS_SIGNATURE,
+  }) : null;
   // Re-read both live refs after the builds, before creating or resuming a draft.
   const main = (await api('git/ref/heads/main')).object.sha;
   const ref = (await api(`git/ref/tags/${tag}`)).object;
@@ -149,6 +152,6 @@ if (import.meta.main) {
   } else {
     appendFileSync(process.env.GITHUB_OUTPUT, `subjects=${result.subjects}\n`);
     console.log(`Verified draft: ${result.html_url}`);
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Review [${result.name}](${result.html_url}) and its four assets before publishing.\n`);
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Review [${result.name}](${result.html_url}) and its five assets before publishing.\n`);
   }
 }

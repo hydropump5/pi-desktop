@@ -14,6 +14,25 @@ export function packageNames(version) {
   return targets.map(([target, , , extension]) => `Pi-Desktop_${version}_${target}${extension}`);
 }
 
+// Only these published releases predate updater signing. Never infer policy from
+// the files present in a draft: a missing signature must not select legacy mode.
+export function requiresWindowsSignature(version) {
+  return !['0.4.0', '0.5.0'].includes(version);
+}
+
+export function checksummedNames(version) {
+  const names = packageNames(version);
+  if (requiresWindowsSignature(version)) names.push(`${names[0]}.sig`);
+  return names;
+}
+
+export function decodeSignature(text) {
+  assert.ok(typeof text === 'string' && text.length > 0 && text.length <= 16 * 1024, 'Missing or oversized Windows signature');
+  const bytes = Buffer.from(text, 'base64');
+  assert.equal(bytes.toString('base64'), text, 'Invalid Windows signature encoding');
+  return bytes;
+}
+
 function checkFormat(path, target) {
   const size = statSync(path).size;
   assert.ok(size >= 512, `Truncated ${target} artifact`);
@@ -39,7 +58,7 @@ export async function asset(path) {
   return { path, name: basename(path), size: statSync(path).size, sha256: hash.digest('hex') };
 }
 
-export async function assemble(input, output, runNumber, pins) {
+export async function assemble(input, output, runNumber, pins, signing) {
   const folder = target => `pi-desktop-${target}-${runNumber}`;
   assert.deepEqual(readdirSync(input).sort(), targets.map(([target]) => folder(target)).sort(), 'Expected exactly three artifacts from this run');
   const names = packageNames(pins.desktop);
@@ -59,12 +78,24 @@ export async function assemble(input, output, runNumber, pins) {
     return { source: path(original), name: names[index] };
   });
 
+  // Manual distribution rehearsals have no signing job. Drafts always supply
+  // a signing result, and must match the exact EXE the isolated job verified.
+  if (signing) {
+    decodeSignature(signing.signature);
+    assert.match(signing.sha256 ?? '', /^[0-9a-f]{64}$/, 'Missing Windows signing digest');
+  }
   mkdirSync(output); // Never mix in files from an earlier attempt.
   const assets = [];
   for (const { source, name } of packages) {
     const destination = join(output, name);
     copyFileSync(source, destination);
     assets.push(await asset(destination));
+  }
+  if (signing) {
+    assert.equal(assets[0].sha256, signing.sha256, 'Windows installer differs from signed bytes');
+    const signature = `${assets[0].path}.sig`;
+    writeFileSync(signature, signing.signature);
+    assets.push(await asset(signature));
   }
   const checksums = join(output, 'SHA256SUMS.txt');
   writeFileSync(checksums, assets.map(a => `${a.sha256}  ${a.name}\n`).join(''));
