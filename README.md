@@ -6,7 +6,7 @@ A Tauri 2 desktop window for [Pi Web](https://github.com/agegr/pi-web). The Rust
 
 **Release targets:** Windows x64 (per-user NSIS installer), macOS Apple Silicon (DMG) and Linux x64 (AppImage). Intel Macs are not supported. Distributions include Node, npm/npx, Pi Web and its SDK. Users do not need a source checkout, system Node or Pi CLI. Windows still requires WebView2; project tools such as Git and model providers are separate.
 
-**Updates:** Installation is manual. The app can check for newer public releases, but it cannot download or install them. See [Desktop controls](#desktop-controls) and [Distribution and upgrades](packaging/README.md).
+**Updates:** If you use 0.5.0 or earlier, [upgrade manually](#install-a-preview). Starting with 0.6.0, installed Windows x64 builds can download and verify a newer signed update in **Settings → Updates**. macOS and Linux upgrades remain manual. See [Desktop controls](#desktop-controls).
 
 [Install](#install-a-preview) · [Run from source](#develop-against-the-pinned-version) · [Release notes](docs/release-notes.md) · [Contribute](CONTRIBUTING.md)
 
@@ -18,11 +18,11 @@ A Tauri 2 desktop window for [Pi Web](https://github.com/agegr/pi-web). The Rust
 
 Use the [latest published release](https://github.com/hydropump5/pi-desktop/releases/latest) for installers. If there is no release for your platform, [run from source](#develop-against-the-pinned-version). CI artifacts are test builds, not published releases.
 
-Before upgrading, finish active work, back up your Pi profile securely and quit the app, including the tray instance. Choose the asset for your OS and CPU. If the release provides `SHA256SUMS.txt`, compare the downloaded file's SHA-256 with its entry using `Get-FileHash` (PowerShell), `shasum -a 256` (macOS) or `sha256sum` (Linux). Stop on a mismatch. A matching checksum alone does not verify publisher identity.
+Before a manual upgrade, finish active work, back up your Pi profile securely and quit the app, including the tray instance. Choose the asset for your OS and CPU. If the release provides `SHA256SUMS.txt`, compare the downloaded file's SHA-256 with its entry using `Get-FileHash` (PowerShell), `shasum -a 256` (macOS) or `sha256sum` (Linux). Stop on a mismatch. A matching checksum alone does not verify publisher identity.
 
 | Platform | Installation |
 |---|---|
-| Windows x64 | Run the per-user `-setup.exe` installer. WebView2 setup may need internet access. |
+| Windows x64 | Run the per-user `-setup.exe` installer. The `.exe.sig`, when present, is an updater signature, not an installer. WebView2 setup may need internet access. |
 | macOS Apple Silicon | Open the `.dmg` and drag **Pi Desktop** into Applications. Intel Macs are not supported. |
 | Linux x64 | Download the `.AppImage`, [mark it executable and launch it](#run-a-linux-appimage). |
 
@@ -41,6 +41,7 @@ Preview builds are not publisher-signed or notarized. If your OS blocks a build,
 - **Launching again only focuses the window:** Quit the tray instance before switching between installed and development builds.
 - **Startup fails:** Check that port `30142` is not already in use. Identify the owner before stopping anything. Use **Open log folder** when available, or inspect the launch terminal in development. For extraction failures see [runtime storage and maintenance](packaging/README.md).
 - **Update check fails:** Verify network access and whether a public release exists for your platform. An error is not confirmation that you're up to date.
+- **Update interrupted:** Reopen Pi Desktop and check **Settings → About**. If the previous version is still installed, check for updates again or use the [manual installer](#install-a-preview). Do not run a download that failed verification.
 - **Other problems:** Check [existing issues](https://github.com/hydropump5/pi-desktop/issues) and follow the [reporting and contribution guide](CONTRIBUTING.md). Browser OAuth, downloads and terminal shortcuts still need platform-specific testing.
 
 ## Build a distribution
@@ -94,7 +95,9 @@ Pi Web normally shares `~/.pi/agent` with the CLI, including sessions, provider 
 *Settings previews rendered in light and dark modes with example Windows build information. Version numbers are illustrative.*
 
 - Open the bottom-right **Pi Desktop** gear, press **Ctrl+,** (**Cmd+,** on macOS), or choose **Pi Desktop Settings…** in the tray. **About** shows the app version, platform, repository and packaged component versions. Close with **Done** or **Esc**.
-- **Updates → Check for updates** checks GitHub's latest public release for a newer installer matching your OS and CPU. Checks are anonymous. Optional startup checks are off by default and run at most once every six hours. A failed check does not mean you are up to date. Use **Release notes and installers ↗** to [open GitHub](https://github.com/hydropump5/pi-desktop/releases/latest). Compare versions, finish active work and quit the app before installing. Do not downgrade.
+- **Updates → Check for updates** checks GitHub's latest public release for a newer installer matching your OS and CPU. Checks are anonymous. Optional startup checks are off by default and run at most once every six hours. A failed check does not mean you are up to date. Use **Release notes and installers ↗** to [open GitHub](https://github.com/hydropump5/pi-desktop/releases/latest). Do not downgrade.
+- **Download update** is available for eligible signed releases on installed Windows x64 builds. You can cancel the download or discard it after verification. **Later** keeps it in memory until you quit. Checking never downloads an installer.
+- **Install and restart…** opens a separate Windows confirmation dialog. Finish agents and background work, close all terminals (including detached ones), save drafts and back up your profile first. **Check for active work** is a snapshot, not a guarantee. Pi Desktop checks again before stopping the local server. If the update cannot proceed, address the reported issue and retry.
 - Window size, position and maximized state are restored automatically. Hidden and minimized states are not restored.
 - Use the Pi Desktop tray menu (right-click on Windows, menu bar on macOS, AppIndicator on supported Linux desktops). **Hide to tray** keeps the server running. **Minimize to tray** is optional and remembered between launches. Use **Show Pi Desktop**, left-click the Windows icon, or launch again to restore.
 - Closing the window or choosing **Quit Pi Desktop** stops the server. Hide instead if an agent is still working.
@@ -104,7 +107,7 @@ Pi Web normally shares `~/.pi/agent` with the CLI, including sessions, provider 
 
 ## Project direction
 
-The focus is reliable local startup, safe shutdown and a consistent desktop experience across the three supported targets. Signed, consent-based updates are planned; for now the app only checks for releases. Pi Web and the Pi SDK stay paired with their upstream versions rather than maintaining a separate desktop fork.
+The focus is reliable local startup, safe shutdown and a consistent desktop experience across the three supported targets. Pi Web and the Pi SDK stay paired with their upstream versions rather than maintaining a separate desktop fork.
 
 ## Experiment with upstream source
 

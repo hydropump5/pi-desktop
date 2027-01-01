@@ -19,6 +19,7 @@ jobs:
     outputs:
       commit: ${{ steps.gate.outputs.commit }}
       annotation: ${{ steps.gate.outputs.annotation }}
+      public_key: ${{ steps.gate.outputs.public_key }}
     steps:
       # A tag has no source branch. Run the gate from main, not the tag's tree.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,7 +34,9 @@ jobs:
         id: gate
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node packaging/release.mjs validate
+        run: |
+          node packaging/release.mjs validate
+          node -p '"public_key=" + require("./src-tauri/tauri.windows.conf.json").plugins.updater.pubkey' >> "$GITHUB_OUTPUT"
 
   security:
     needs: validate
@@ -45,8 +48,77 @@ jobs:
     with:
       commit: ${{ needs.validate.outputs.commit }}
 
-  draft:
+  sign:
     needs: [validate, build]
+    if: github.repository == 'hydropump5/pi-desktop' && github.event.repository.visibility == 'public'
+    environment: updater-signing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      windows_sha256: ${{ steps.verified.outputs.windows_sha256 }}
+      signature: ${{ steps.verified.outputs.signature }}
+    steps:
+      # No checkout, package manager or build scripts in the signing environment.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pi-desktop-windows-x64-${{ github.run_number }}
+          digest-mismatch: error
+          path: input
+      - name: Check the release and prepare pinned tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.validate.outputs.commit }}
+          ANNOTATION: ${{ needs.validate.outputs.annotation }}
+          EXPECTED_SHA256: ${{ needs.build.outputs.windows_sha256 }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$COMMIT"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$ANNOTATION"
+          version=${GITHUB_REF_NAME#v}
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          mapfile -d '' files < <(find input -type f -name "Pi Desktop_${version}_x64-setup.exe" -print0)
+          test "${#files[@]}" -eq 1
+          test "$(head -c 2 "${files[0]}")" = MZ
+          file="Pi-Desktop_${version}_windows-x64-setup.exe"
+          cp -- "${files[0]}" "$file"
+          [[ $EXPECTED_SHA256 =~ ^[a-f0-9]{64}$ ]]
+          printf '%s  %s\n' "$EXPECTED_SHA256" "$file" > approved.sha256
+          sha256sum -c approved.sha256
+          curl --proto '=https' -fsSL https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v2.13.1/cargo-tauri-x86_64-unknown-linux-gnu.tgz -o cli.tgz
+          echo 'a7ce5f42f83c7c6d943b64497969a36d496ca7a10f5be1c4e231e4c29684a245  cli.tgz' | sha256sum -c -
+          tar -xzf cli.tgz cargo-tauri
+          curl --proto '=https' -fsSL https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-linux.tar.gz -o minisign.tgz
+          echo 'a6e6f0eb5affcd13b730fcd04acc0537c9260ef03eee0b510af2c35255c4273d  minisign.tgz' | sha256sum -c -
+          tar -xzf minisign.tgz --strip-components=2 minisign-linux/x86_64/minisign
+      - name: Sign only the Windows installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${TAURI_SIGNING_PRIVATE_KEY:?Missing signing key}" "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:?Missing signing password}"
+          version=${GITHUB_REF_NAME#v}
+          ./cargo-tauri signer sign --app-version "$version" "Pi-Desktop_${version}_windows-x64-setup.exe" </dev/null >/dev/null 2>&1
+      - name: Verify the installer and authenticated version before staging
+        id: verified
+        env:
+          PUBLIC_KEY: ${{ needs.validate.outputs.public_key }}
+        run: |
+          set -euo pipefail
+          version=${GITHUB_REF_NAME#v}
+          file="Pi-Desktop_${version}_windows-x64-setup.exe"
+          sha256sum -c approved.sha256
+          printf '%s' "$PUBLIC_KEY" | base64 -d > updater.pub
+          base64 -d "$file.sig" > installer.minisig
+          comment=$(./minisign -V -H -Q -p updater.pub -x installer.minisig -m "$file")
+          stamp=${comment%%$'\t'*}
+          [[ $stamp =~ ^timestamp:[0-9]+$ ]]
+          [[ $comment == "$stamp"$'\t'file:"$file"$'\t'version:"$version" ]]
+          echo "windows_sha256=$(cut -d ' ' -f1 approved.sha256)" >> "$GITHUB_OUTPUT"
+          echo "signature=$(base64 -w0 installer.minisig)" >> "$GITHUB_OUTPUT"
+
+  draft:
+    needs: [validate, build, sign]
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     permissions:
@@ -72,6 +144,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_TAG_OBJECT: ${{ needs.validate.outputs.annotation }}
+          WINDOWS_SHA256: ${{ needs.sign.outputs.windows_sha256 }}
+          WINDOWS_SIGNATURE: ${{ needs.sign.outputs.signature }}
         run: node packaging/release.mjs draft
 
   provenance:
@@ -92,7 +166,7 @@ jobs:
         run: |
           test -n "$SUBJECTS"
           printf '%s' "$SUBJECTS" | base64 --decode > subjects.txt
-          test "$(wc -l < subjects.txt)" -eq 4
+          test "$(wc -l < subjects.txt)" -eq 5
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: subjects.txt

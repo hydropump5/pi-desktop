@@ -19,8 +19,23 @@ test('only the draft and public attestation jobs have elevated permissions', () 
   for (const [file, workflow] of Object.entries(workflows)) {
     assert.deepEqual(workflow.permissions, readOnly);
     assert.ok(!Object.hasOwn(workflow.on, 'pull_request_target'));
-    assert.doesNotMatch(JSON.stringify(workflow), /secrets\s*[.[]|self-hosted|continue-on-error/);
+    assert.doesNotMatch(JSON.stringify(workflow), /self-hosted|continue-on-error/);
+    const copy = structuredClone(workflow);
+    if (file === 'release.yml') {
+      const signer = copy.jobs.sign.steps.filter(s => s.name === 'Sign only the Windows installer');
+      assert.equal(signer.length, 1);
+      assert.deepEqual(signer[0].env, {
+        TAURI_SIGNING_PRIVATE_KEY: '${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}',
+        TAURI_SIGNING_PRIVATE_KEY_PASSWORD: '${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}',
+      });
+      delete signer[0].env;
+    }
+    assert.doesNotMatch(JSON.stringify(copy), /\bsecrets\b/i);
     for (const [id, job] of Object.entries(workflow.jobs)) {
+      // Environment approval is scoped to refs, not a workflow or job identity.
+      if (file !== 'release.yml' || id !== 'sign') {
+        assert.equal(job.environment, undefined, `${file}/${id} must not request a deployment environment`);
+      }
       const expected = trusted[`${file}/${id}`] ?? readOnly;
       assert.deepEqual(job.permissions ?? workflow.permissions, expected, `${file}/${id}`);
       if (job.uses) {
@@ -67,7 +82,7 @@ test('untrusted checks never stage artifacts; new tags require validation and a 
   assert.equal(jobs.security.needs, 'validate');
   assert.equal(jobs.security.uses, './.github/workflows/security.yml');
   assert.deepEqual(jobs.build.needs, ['validate', 'security']);
-  assert.deepEqual(jobs.draft.needs, ['validate', 'build']);
+  assert.deepEqual(jobs.draft.needs, ['validate', 'build', 'sign']);
   assert.equal(jobs.provenance.needs, 'draft');
   assert.equal(jobs.provenance.if, "github.event.repository.visibility == 'public'");
   assert.doesNotMatch(JSON.stringify(jobs.provenance), /checkout|github\.token|npm |node /);
@@ -80,6 +95,31 @@ test('untrusted checks never stage artifacts; new tags require validation and a 
   assert.match(scan, /audit\.mjs" npm report\.json "\$status"/);
   assert.match(scan, /audit\.mjs" rust rust-audit\.json/);
   assert.match(scan, /audit\.mjs upstream/);
+});
+
+test('Windows signing is isolated, gated and verified before draft assembly', () => {
+  const { sign, draft, provenance } = workflows['release.yml'].jobs;
+  assert.deepEqual(sign.needs, ['validate', 'build']);
+  assert.equal(sign.environment, 'updater-signing');
+  assert.equal(sign['runs-on'], 'ubuntu-24.04');
+  assert.match(sign.if, /github\.repository == 'hydropump5\/pi-desktop'/);
+  assert.doesNotMatch(JSON.stringify(sign), /checkout|npm |npx |upload-artifact|contents: write/);
+  const [download, prepare, signer, verify] = sign.steps;
+  assert.equal(sign.steps.length, 4);
+  assert.match(download.uses, /^actions\/download-artifact@/);
+  assert.equal(download.with.name, 'pi-desktop-windows-x64-${{ github.run_number }}');
+  assert.equal(workflows['distribute.yml'].jobs.build.steps.at(-1).with.overwrite, '${{ !inputs.commit }}');
+  assert.equal(prepare.env.EXPECTED_SHA256, '${{ needs.build.outputs.windows_sha256 }}');
+  assert.match(prepare.run, /sha256sum -c approved\.sha256/);
+  assert.match(prepare.run, /tauri-cli-v2\.13\.1/);
+  assert.equal(prepare.run.match(/[a-f0-9]{64}  \w+\.tgz' \| sha256sum -c -/g).length, 2);
+  assert.match(signer.run, /cargo-tauri signer sign --app-version "\$version"/);
+  assert.match(verify.run, /minisign -V -H -Q/);
+  assert.match(verify.run, /version:"\$version"/);
+  assert.equal(verify.env.PUBLIC_KEY, '${{ needs.validate.outputs.public_key }}');
+  assert.equal(draft.steps.at(-1).env.WINDOWS_SIGNATURE, '${{ needs.sign.outputs.signature }}');
+  assert.equal(draft.steps.at(-1).env.WINDOWS_SHA256, '${{ needs.sign.outputs.windows_sha256 }}');
+  assert.match(provenance.steps[0].run, /-eq 5/);
 });
 
 test('admin contribution bypass never applies to main history or tags', () => {

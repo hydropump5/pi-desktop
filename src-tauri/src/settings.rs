@@ -74,6 +74,10 @@ enum Navigation {
     External,
     Close,
     Check,
+    Download,
+    ReviewRestart,
+    RequestInstall,
+    Discard,
     Notices,
     Automatic(bool),
     Deny,
@@ -90,6 +94,14 @@ fn navigation(url: &Url) -> Navigation {
         "http://tauri.localhost/settings.html?check" | "tauri://localhost/settings.html?check" => {
             Navigation::Check
         }
+        "http://tauri.localhost/settings.html?download"
+        | "tauri://localhost/settings.html?download" => Navigation::Download,
+        "http://tauri.localhost/settings.html?discard"
+        | "tauri://localhost/settings.html?discard" => Navigation::Discard,
+        "http://tauri.localhost/settings.html?request-install"
+        | "tauri://localhost/settings.html?request-install" => Navigation::RequestInstall,
+        "http://tauri.localhost/settings.html?review-restart"
+        | "tauri://localhost/settings.html?review-restart" => Navigation::ReviewRestart,
         "http://tauri.localhost/settings.html?notices"
         | "tauri://localhost/settings.html?notices" => Navigation::Notices,
         "http://tauri.localhost/settings.html?enable"
@@ -134,6 +146,10 @@ fn open(app: &AppHandle) -> tauri::Result<()> {
                     }
                 }
                 Navigation::Check => crate::updates::check(&handle, false),
+                Navigation::Download => crate::updates::download(&handle),
+                Navigation::ReviewRestart => crate::updates::review_restart(&handle),
+                Navigation::RequestInstall => crate::updates::request_install(&handle),
+                Navigation::Discard => crate::updates::discard(&handle),
                 Navigation::Notices => {
                     // Load the large, build-specific document only on demand. No file path
                     // or document content comes from the webview.
@@ -175,6 +191,22 @@ mod tests {
         for origin in ["http://tauri.localhost", "tauri://localhost"] {
             assert_eq!(action(&format!("{origin}/settings.html")), Navigation::Page);
             assert_eq!(
+                action(&format!("{origin}/settings.html?request-install")),
+                Navigation::RequestInstall
+            );
+            assert_eq!(
+                action(&format!("{origin}/settings.html?review-restart")),
+                Navigation::ReviewRestart
+            );
+            assert_eq!(
+                action(&format!("{origin}/settings.html?download")),
+                Navigation::Download
+            );
+            assert_eq!(
+                action(&format!("{origin}/settings.html?discard")),
+                Navigation::Discard
+            );
+            assert_eq!(
                 action(&format!("{origin}/settings.html?notices")),
                 Navigation::Notices
             );
@@ -204,6 +236,14 @@ mod tests {
             "http://127.0.0.1:30142/settings.html",
             "tauri://localhost/index.html",
             "tauri://localhost/settings.html?install",
+            "tauri://localhost/settings.html?request-install&approved=1",
+            "http://127.0.0.1:30142/settings.html?request-install",
+            "tauri://localhost/settings.html?review-restart&install=true",
+            "http://127.0.0.1:30142/settings.html?review-restart",
+            "tauri://localhost/settings.html?download&url=https://example.org",
+            "tauri://localhost/settings.html?download#v1.0.0",
+            "http://127.0.0.1:30142/settings.html?download",
+            "tauri://localhost/settings.html?discard&file=example",
             "tauri://localhost/settings.html?notices&file=LICENSE",
             "tauri://localhost/settings.html?private",
             "http://127.0.0.1:30142/settings.html?private",

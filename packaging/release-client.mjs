@@ -1,9 +1,10 @@
 // The local manager uses the operator's gh login, never the workflow token.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { asset, packageNames } from './artifacts.mjs';
+import { asset, checksummedNames, decodeSignature, requiresWindowsSignature } from './artifacts.mjs';
 import { stable } from './version.mjs';
 
 export const repo = 'hydropump5/pi-desktop';
@@ -28,12 +29,12 @@ export const github = {
 
 // Only paths derived from our own package naming convention are accepted. Verify
 // the release metadata as well as the checksum file; never run downloaded files.
-export async function downloadVerified(release, client = github, base = '.dist/releases') {
+export async function downloadVerified(release, client = github, base = '.dist/releases', run = execFileSync) {
   const tag = release.tag_name;
   assert.ok(tag.startsWith('v') && stable.test(tag.slice(1)), 'Expected vX.Y.Z');
-  const packages = packageNames(tag.slice(1));
+  const packages = checksummedNames(tag.slice(1));
   const expected = [...packages, 'SHA256SUMS.txt'].sort();
-  assert.deepEqual(release.assets.map(a => a.name).sort(), expected, `Expected three packages and SHA256SUMS.txt for ${tag}`);
+  assert.deepEqual(release.assets.map(a => a.name).sort(), expected, `Unexpected release asset set for ${tag}`);
   const dir = join(base, tag);
   mkdirSync(base, { recursive: true });
   const cached = existsSync(dir);
@@ -53,10 +54,34 @@ export async function downloadVerified(release, client = github, base = '.dist/r
     }
     const sums = readFileSync(join(work, 'SHA256SUMS.txt'), 'utf8').trimEnd().split(/\r?\n/);
     assert.deepEqual(sums.sort(), packages.map(name => `${hashes.get(name)}  ${name}`).sort(), 'Incorrect SHA256SUMS.txt');
+    if (requiresWindowsSignature(tag.slice(1))) verifyWindows(work, tag.slice(1), packages[0], run);
     if (!cached) renameSync(work, dir);
     return dir;
   } finally {
     if (!cached) rmSync(work, { force: true, recursive: true, maxRetries: 3 });
+  }
+}
+
+// Tauri wraps Minisign's text files in base64. Only use the trusted comment
+// returned by a successful verification; the release metadata is not a signature.
+export function verifyWindows(dir, version, installer, run = execFileSync) {
+  const config = JSON.parse(readFileSync(new URL('../src-tauri/tauri.windows.conf.json', import.meta.url)));
+  const key = config.plugins.updater.pubkey;
+  assert.equal(config.plugins.updater.requireSignedVersion, true);
+  const path = join(dir, installer);
+  const signature = decodeSignature(readFileSync(`${path}.sig`, 'utf8'));
+  const work = mkdtempSync(join(tmpdir(), 'pi-verify-'));
+  try {
+    const pub = join(work, 'updater.pub');
+    const sig = join(work, 'installer.minisig');
+    writeFileSync(pub, Buffer.from(key, 'base64'));
+    writeFileSync(sig, signature);
+    const comment = run('minisign', ['-V', '-H', '-Q', '-p', pub, '-x', sig, '-m', path], { encoding: 'utf8' });
+    const [timestamp, ...fields] = comment.trimEnd().split('\t');
+    assert.match(timestamp, /^timestamp:\d+$/);
+    assert.deepEqual(fields, [`file:${installer}`, `version:${version}`], 'Wrong signed Windows installer or version');
+  } finally {
+    rmSync(work, { recursive: true, force: true });
   }
 }
 
@@ -66,8 +91,9 @@ export async function verifyProvenance(tag, commit, client = github, run = execF
   assert.match(commit ?? '', /^[a-f0-9]{40}$/, 'Expected the reviewed commit SHA');
   const matches = client.releases().filter(r => r.tag_name === tag);
   assert.equal(matches.length, 1, `Expected one release for ${tag}`);
-  const dir = await downloadVerified(matches[0], client, base);
-  for (const name of [...packageNames(tag.slice(1)), 'SHA256SUMS.txt']) {
+  const dir = await downloadVerified(matches[0], client, base, run);
+  const packages = checksummedNames(tag.slice(1));
+  for (const name of [...packages, 'SHA256SUMS.txt']) {
     run('gh', ['attestation', 'verify', join(dir, name), '--repo', repo,
       '--signer-workflow', `${repo}/.github/workflows/release.yml`,
       '--source-ref', `refs/tags/${tag}`, '--source-digest', commit,

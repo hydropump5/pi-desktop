@@ -132,12 +132,12 @@ test('fresh wizard pushes only the checked version commit; paused resume rejects
   assert.equal(git('ls-remote', 'origin', `refs/tags/${tag}`), '');
 });
 
-test('download verifies all four assets, detects corrupted cache and rejects incorrect checksums or unexpected names', async t => {
+test('legacy downloads verify all four assets, cache, checksums and expected names', async t => {
   const { downloadVerified, verifyProvenance, repo } = await import('../packaging/release-client.mjs');
   const { packageNames } = await import('../packaging/artifacts.mjs');
   const base = temp(t);
-  const tag = 'v1.2.3';
-  const names = packageNames('1.2.3');
+  const tag = 'v0.5.0';
+  const names = packageNames('0.5.0');
   const hash = data => createHash('sha256').update(data).digest('hex');
   const content = Object.fromEntries(names.map(name => [name, `example ${name}`]));
   const sums = names.map(name => `${hash(content[name])}  ${name}\n`).join('');
@@ -155,7 +155,7 @@ test('download verifies all four assets, detects corrupted cache and rejects inc
   content['SHA256SUMS.txt'] = sums;
   const invalid = release();
   invalid.assets[0].name = '../other';
-  await assert.rejects(downloadVerified(invalid, client, base), /Expected three packages/);
+  await assert.rejects(downloadVerified(invalid, client, base), /Unexpected release asset set/);
   const dir = await downloadVerified(release(), client, base);
   assert.equal(await downloadVerified(release(), client, base), dir);
   const commit = 'a'.repeat(40);
@@ -176,4 +176,52 @@ test('download verifies all four assets, detects corrupted cache and rejects inc
   await assert.rejects(downloadVerified(release(), client, base), /digest mismatch/);
   assert.ok(existsSync(join(dir, names[1])));
   assert.equal(count, 2);
+});
+
+test('new releases require a version-bound Windows signature and all five attestations', async t => {
+  const { verifyProvenance } = await import('../packaging/release-client.mjs');
+  const { packageNames } = await import('../packaging/artifacts.mjs');
+  const base = temp(t);
+  const tag = 'v1.2.3';
+  const names = packageNames('1.2.3');
+  const signature = `${names[0]}.sig`;
+  const files = Object.fromEntries(names.map(name => [name, `test ${name}`]));
+  const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+  const client = {
+    releases: () => [{ tag_name: tag, assets: Object.entries(files).map(([name, bytes]) => ({
+      name, state: 'uploaded', size: Buffer.byteLength(bytes), digest: `sha256:${hash(bytes)}`,
+    })) }],
+    download: (_, dir) => {
+      for (const [name, data] of Object.entries(files)) writeFileSync(join(dir, name), data);
+    },
+  };
+  const checksums = () => names.map(n => `${hash(files[n])}  ${n}\n`).join('');
+  files['SHA256SUMS.txt'] = checksums();
+  const verified = [];
+  let signed = '1.2.3';
+  const run = (cmd, args) => {
+    if (cmd === 'minisign') {
+      assert.deepEqual(args.slice(0, 4), ['-V', '-H', '-Q', '-p']);
+      assert.equal(readFileSync(args[4]).toString('base64'), require('../src-tauri/tauri.windows.conf.json').plugins.updater.pubkey);
+      assert.equal(readFileSync(args[6], 'utf8'), 'test signature');
+      assert.equal(readFileSync(args[8], 'utf8'), files[names[0]]);
+      return `timestamp:123\tfile:${names[0]}\tversion:${signed}\n`;
+    }
+    assert.equal(cmd, 'gh');
+    verified.push(args[2]);
+  };
+  const check = (exec = run) => verifyProvenance(tag, 'a'.repeat(40), client, exec, base);
+  await assert.rejects(check(), /Unexpected release asset set/);
+  files[signature] = Buffer.from('test signature').toString('base64');
+  names.push(signature);
+  await assert.rejects(check(), /Incorrect SHA256SUMS/);
+  files['SHA256SUMS.txt'] = checksums();
+  await assert.rejects(check(() => { throw Error('invalid signature'); }), /invalid signature/);
+  assert.deepEqual(readdirSync(base), []);
+  signed = '1.2.2';
+  await assert.rejects(check(), /Wrong signed Windows installer or version/);
+  assert.deepEqual(verified, []);
+  signed = '1.2.3';
+  await check();
+  assert.deepEqual(verified, [...names, 'SHA256SUMS.txt'].map(name => join(base, tag, name)));
 });

@@ -11,7 +11,9 @@ pub const PORT: u16 = 30142;
 pub struct Runtime {
     child: Child,
     #[cfg(windows)]
-    _job: std::os::windows::io::OwnedHandle,
+    job: std::os::windows::io::OwnedHandle,
+    #[cfg(windows)]
+    session: Option<reqwest::header::HeaderValue>,
 }
 
 #[cfg(not(feature = "custom-protocol"))]
@@ -96,7 +98,9 @@ impl Runtime {
         let mut runtime = Self {
             child,
             #[cfg(windows)]
-            _job: job,
+            job,
+            #[cfg(windows)]
+            session: None,
         };
         runtime
             .child
@@ -105,6 +109,48 @@ impl Runtime {
             .unwrap()
             .write_all(b"start\n")?;
         Ok((runtime, output))
+    }
+
+    #[cfg(windows)]
+    pub fn remember_session(&mut self, token: &str) {
+        // Same private pipe as the WebView login. Never read credentials back from a page.
+        if let Ok(mut cookie) =
+            reqwest::header::HeaderValue::from_str(&format!("pi_web_session={token}"))
+        {
+            cookie.set_sensitive(true);
+            self.session = Some(cookie);
+        }
+    }
+
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    pub fn stop_for_update(&mut self) -> io::Result<bool> {
+        let stopped = crate::windows_job::stop_for_update(&self.job, &mut self.child, PORT);
+        if self.child.stdin.is_some() {
+            // The last job check vetoed the request. Preserve the session and UI.
+            return Ok(false);
+        }
+        self.session = None;
+        stopped.map(|()| true)
+    }
+
+    pub fn shutdown_requested(&self) -> bool {
+        self.child.stdin.is_none()
+    }
+
+    #[cfg(not(windows))]
+    pub fn update_session(&mut self) -> Option<(reqwest::header::HeaderValue, bool)> {
+        None
+    }
+
+    #[cfg(windows)]
+    pub fn update_session(&mut self) -> Option<(reqwest::header::HeaderValue, bool)> {
+        if self.child.try_wait().ok()?.is_some() {
+            return None;
+        }
+        Some((
+            self.session.clone()?,
+            crate::windows_job::runtime_only(&self.job, &self.child).ok()?,
+        ))
     }
 }
 
