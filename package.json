@@ -41,7 +41,7 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.1",
-    "yaml": "2.9.0"
+    "yaml": "2.9.1"
   },
   "allowScripts": {
     "@agegr/pi-web@0.25.0": true,
