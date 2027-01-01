@@ -122,19 +122,34 @@ impl Runtime {
         }
     }
 
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    pub fn stop_for_update(&mut self) -> io::Result<bool> {
+        let stopped = crate::windows_job::stop_for_update(&self.job, &mut self.child, PORT);
+        if self.child.stdin.is_some() {
+            // The last job check vetoed the request. Preserve the session and UI.
+            return Ok(false);
+        }
+        self.session = None;
+        stopped.map(|()| true)
+    }
+
+    pub fn shutdown_requested(&self) -> bool {
+        self.child.stdin.is_none()
+    }
+
     #[cfg(not(windows))]
-    pub fn update_session(&mut self) -> Option<(reqwest::header::HeaderValue, u32)> {
+    pub fn update_session(&mut self) -> Option<(reqwest::header::HeaderValue, bool)> {
         None
     }
 
     #[cfg(windows)]
-    pub fn update_session(&mut self) -> Option<(reqwest::header::HeaderValue, u32)> {
+    pub fn update_session(&mut self) -> Option<(reqwest::header::HeaderValue, bool)> {
         if self.child.try_wait().ok()?.is_some() {
             return None;
         }
         Some((
             self.session.clone()?,
-            crate::windows_job::active_processes(&self.job).ok()?,
+            crate::windows_job::runtime_only(&self.job, &self.child).ok()?,
         ))
     }
 }

@@ -53,10 +53,10 @@
       "resolution": "Monitor upstream replacement and rerun cargo audit after lock changes."
     },
     {
-      "package": "zvariant", "version": "5.15.1", "kind": "unmaintained",
+      "package": "zvariant", "version": "5.15.3", "kind": "unmaintained",
       "advisory": "RUSTSEC-2026-0370", "status": "acknowledged",
-      "reason": "Unmaintained serialization dependency in the locked Rust graph.",
-      "resolution": "Monitor upstream replacement and rerun cargo audit after lock changes."
+      "reason": "The Linux single-instance plugin still uses zbus 5. The patch fixes RUSTSEC-2026-0741 but standalone zvariant remains unmaintained.",
+      "resolution": "Monitor upstream migration to zbus 6 and rerun cargo audit after lock changes."
     },
     {
       "package": "zvariant_derive", "version": "5.15.1", "kind": "unmaintained",

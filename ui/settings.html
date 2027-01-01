@@ -66,6 +66,7 @@
     <article id="updates" aria-labelledby="updates-title" hidden>
       <h2 id="updates-title">Updates</h2>
       <p id="installed"></p>
+      <p id="update-recovery" role="status" hidden></p>
       <section>
         <h3 id="status" role="status">Not checked yet</h3>
         <p id="last"></p>
@@ -76,7 +77,8 @@
         </div>
         <div class="update-actions">
           <button class="button" id="download" hidden>Download update</button>
-          <button class="button" id="review-restart" hidden>Check for active work</button>
+          <button class="button" id="request-install" hidden>Install and restart…</button>
+          <button class="button secondary" id="review-restart" hidden>Check for active work</button>
           <a class="button secondary" id="later" href="settings.html?close" hidden>Later</a>
           <button class="button secondary" id="discard" hidden>Cancel</button>
           <button class="button" id="check" disabled>Check for updates</button>

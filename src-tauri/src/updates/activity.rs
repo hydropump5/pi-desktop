@@ -14,18 +14,6 @@ const TERMINAL: &str =
     "Close all Pi Web terminals, including detached terminals, before restarting.";
 const LIMIT: usize = 512 * 1024;
 
-// The packaged process tree currently consists of the supervisor, launcher and Next server.
-// More processes can mean a PTY, tool or background task. Fewer means the server is unhealthy.
-pub(super) fn processes(count: u32) -> Result<()> {
-    match count {
-        3 => Ok(()),
-        0..=2 => Err(UNKNOWN),
-        _ => Err(
-            "A terminal or background process may still be active. Finish it before restarting.",
-        ),
-    }
-}
-
 fn agents(data: &Value) -> Result<()> {
     for field in [
         "runningSessionIds",
@@ -114,10 +102,6 @@ mod tests {
 
     #[test]
     fn active_missing_or_inconsistent_snapshots_defer_a_restart() {
-        assert_eq!(processes(3), Ok(()));
-        for count in [0, 1, 2, 4, 12] {
-            assert!(processes(count).is_err());
-        }
         let idle = json!({"runningSessionIds":[],"awaitingInputSessionIds":[],"subagentsActiveSessionIds":[]});
         assert_eq!(agents(&idle), Ok(()));
         for field in idle.as_object().unwrap().keys() {

@@ -1,6 +1,8 @@
 //! Checking cannot start a transfer. Only a fixed Settings action can request a download.
 mod activity;
 mod download;
+#[cfg(all(windows, target_arch = "x86_64"))]
+mod install;
 mod offer;
 
 use offer::{select, target, Offer, Result, INVALID};
@@ -90,6 +92,7 @@ async fn discover(installed: &Version) -> Result<Option<Offer>> {
 enum Review {
     Unchecked,
     Checking,
+    Confirming,
     Snapshot(&'static str),
 }
 
@@ -111,7 +114,7 @@ enum Phase {
     },
     Ready {
         offer: Arc<Offer>,
-        verified: download::Verified,
+        verified: Arc<download::Verified>,
         review: Review,
     },
     Failed {
@@ -140,6 +143,8 @@ struct State {
     checked: Option<i64>,
     phase: Phase,
     downloads_enabled: bool,
+    installing: bool,
+    recovery: Option<&'static str>,
     save_failed: bool,
 }
 
@@ -194,7 +199,12 @@ impl State {
         let mut view = json!({"automatic":self.automatic,"checking":matches!(self.phase, Phase::Checking(_)),
             "checked":self.checked, "available":self.phase.available().map(ToString::to_string),
             "error":error, "saveFailed":self.save_failed,"simulated":simulated()});
-        if let Some((_, size)) = self.downloadable() {
+        if let Some(message) = self.recovery {
+            view["recovery"] = json!(message);
+        }
+        if self.installing {
+            view["transfer"] = json!({"state":"installing"});
+        } else if let Some((_, size)) = self.downloadable() {
             view["transfer"] = json!({"state":"available", "size":size});
         } else if let Phase::Transfer {
             offer, received, ..
@@ -211,10 +221,11 @@ impl State {
             let message = match review {
                 Review::Unchecked => "Finish active work and save your changes before restarting.",
                 Review::Checking => "Rechecking the release and looking for active work…",
+                Review::Confirming => "Confirm the restart in the Windows dialog or choose Later.",
                 Review::Snapshot(message) => message,
             };
             view["transfer"] = json!({"state":"ready", "size":verified.bytes.len(),
-                "reviewing":matches!(review, Review::Checking), "review":message});
+                "reviewing":matches!(review, Review::Checking | Review::Confirming), "review":message});
         }
         view
     }
@@ -269,7 +280,7 @@ impl State {
         self.phase = match result {
             Ok(verified) => Phase::Ready {
                 offer: attempt,
-                verified,
+                verified: Arc::new(verified),
                 review: Review::Unchecked,
             },
             Err(message) => Phase::Failed {
@@ -280,14 +291,18 @@ impl State {
         true
     }
 
-    fn begin_review(&mut self) -> Option<Arc<Offer>> {
+    fn begin_review(&mut self, confirmation: bool) -> Option<Arc<Offer>> {
         let Phase::Ready { offer, review, .. } = &mut self.phase else {
             return None;
         };
-        if matches!(review, Review::Checking) {
+        if matches!(review, Review::Checking | Review::Confirming) {
             return None;
         }
-        *review = Review::Checking;
+        *review = if confirmation {
+            Review::Confirming
+        } else {
+            Review::Checking
+        };
         Some(offer.clone())
     }
 
@@ -295,7 +310,8 @@ impl State {
         let Phase::Ready { offer, review, .. } = &mut self.phase else {
             return;
         };
-        if !Arc::ptr_eq(offer, attempt) || !matches!(review, Review::Checking) {
+        if !Arc::ptr_eq(offer, attempt) || !matches!(review, Review::Checking | Review::Confirming)
+        {
             return;
         }
         match result {
@@ -309,7 +325,27 @@ impl State {
         }
     }
 
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    fn claim_install(&mut self, attempt: &Arc<Offer>) -> Option<Arc<download::Verified>> {
+        let Phase::Ready {
+            offer,
+            verified,
+            review: Review::Confirming,
+        } = &self.phase
+        else {
+            return None;
+        };
+        if self.installing || !self.downloads_enabled || !Arc::ptr_eq(offer, attempt) {
+            return None;
+        }
+        self.installing = true;
+        Some(verified.clone())
+    }
+
     fn discard(&mut self) {
+        if self.installing {
+            return;
+        }
         let offer = match &self.phase {
             Phase::Transfer {
                 offer,
@@ -337,7 +373,8 @@ impl State {
 
     fn begin(&mut self, startup: bool, time: i64) -> bool {
         let elapsed = time.saturating_sub(self.attempted);
-        if matches!(self.phase, Phase::Checking(_) | Phase::Transfer { .. })
+        if self.installing
+            || matches!(self.phase, Phase::Checking(_) | Phase::Transfer { .. })
             || (startup && (!self.automatic || (0..21600).contains(&elapsed)))
         {
             return false;
@@ -425,14 +462,26 @@ pub fn download(app: &AppHandle) {
 
 fn supervised_session(app: &AppHandle) -> Result<reqwest::header::HeaderValue> {
     let runtime = app.state::<Mutex<Option<crate::runtime::Runtime>>>();
-    let (cookie, processes) = runtime
+    let (cookie, runtime_only) = runtime
         .lock()
         .unwrap()
         .as_mut()
         .and_then(crate::runtime::Runtime::update_session)
         .ok_or(activity::UNKNOWN)?;
-    activity::processes(processes)?;
+    if !runtime_only {
+        return Err(
+            "A terminal or background process may still be active. Finish it before restarting.",
+        );
+    }
     Ok(cookie)
+}
+
+async fn check_work(app: &AppHandle) -> Result<()> {
+    // No state lock across either network request. Recheck the job after both snapshots.
+    let cookie = supervised_session(app)?;
+    activity::check(crate::runtime::PORT, cookie).await?;
+    supervised_session(app)?;
+    Ok(())
 }
 
 async fn review(app: &AppHandle, offer: &Offer) -> Result<&'static str> {
@@ -441,23 +490,19 @@ async fn review(app: &AppHandle, offer: &Offer) -> Result<&'static str> {
         Err(message) => return Ok(message),
         _ => (),
     }
-    // No state lock across either network request. Check the job again after the snapshots.
-    let cookie = match supervised_session(app) {
-        Ok(cookie) => cookie,
-        Err(message) => return Ok(message),
-    };
-    if let Err(message) = activity::check(crate::runtime::PORT, cookie).await {
-        return Ok(message);
-    }
-    Ok(match supervised_session(app) {
-        Ok(_) => "No active work detected at the last check. Save any unsent messages and unsaved changes.",
+    Ok(match check_work(app).await {
+        Ok(()) => "No active work detected at the last check. Save any unsent messages and unsaved changes.",
         Err(message) => message,
     })
 }
 
 // An informational snapshot only. Never carry a successful result forward as consent.
 pub fn review_restart(app: &AppHandle) {
-    let attempt = app.state::<Mutex<State>>().lock().unwrap().begin_review();
+    let attempt = app
+        .state::<Mutex<State>>()
+        .lock()
+        .unwrap()
+        .begin_review(false);
     let Some(offer) = attempt else { return };
     render(app);
     let app = app.clone();
@@ -469,6 +514,32 @@ pub fn review_restart(app: &AppHandle) {
             .finish_review(&offer, result);
         render(&app);
     });
+}
+
+pub fn installing(app: &AppHandle) -> bool {
+    app.try_state::<Mutex<State>>()
+        .is_some_and(|s| s.lock().unwrap().installing)
+}
+
+pub fn request_install(app: &AppHandle) {
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    install::request(app);
+    #[cfg(not(all(windows, target_arch = "x86_64")))]
+    let _ = app;
+}
+
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub fn authenticated(app: &AppHandle) {
+    if app
+        .state::<Mutex<State>>()
+        .lock()
+        .unwrap()
+        .downloads_enabled
+    {
+        let notice = install::recover(app);
+        app.state::<Mutex<State>>().lock().unwrap().recovery = notice;
+        render(app);
+    }
 }
 
 pub fn discard(app: &AppHandle) {

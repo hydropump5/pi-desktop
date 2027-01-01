@@ -78,10 +78,10 @@ test('a changed advisory, version, path, upstream pin or invalid audit fails clo
 
 test('RustSec warnings are pinned separately and never excuse a vulnerability', async () => {
   const { checkRust } = await import('../packaging/audit.mjs');
-  const warning = { kind: 'unmaintained', package: { name: 'zvariant', version: '5.15.1' }, advisory: { id: 'RUSTSEC-2026-0370' } };
+  const warning = { kind: 'unmaintained', package: { name: 'zvariant', version: '5.15.3' }, advisory: { id: 'RUSTSEC-2026-0370' } };
   const report = { vulnerabilities: { count: 0, found: false, list: [] }, warnings: { unmaintained: [warning] } };
   assert.equal(checkRust(report), 1);
-  warning.package.version = '5.15.2';
+  warning.package.version = '5.15.1';
   assert.throws(() => checkRust(report), /require review/);
   report.vulnerabilities.found = true;
   assert.throws(() => checkRust(report), /RustSec vulnerability/);

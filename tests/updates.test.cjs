@@ -44,15 +44,16 @@ test('Settings checks without opening GitHub and distinguishes cached results fr
   assert.equal(status.textContent, 'No newer release found');
 });
 
-test('Settings offers only explicit download and discard actions, never installation', () => {
+test('Settings separates download, activity review and a native install request', () => {
   const { window, elements } = settings();
   const { check, download, discard, transfer, progress, status, releases } = elements;
   const detail = elements['transfer-detail'];
   const review = elements['review-restart'];
+  const install = elements['request-install'];
   const found = { checked: 100000, available: '0.5.0' };
   const show = (state, received) => window.renderUpdates({ ...found, transfer: { state, size: 96000000, received } });
   window.renderUpdates(found);
-  assert.ok(download.hidden && discard.hidden && transfer.hidden && review.hidden && elements.later.hidden);
+  assert.ok(download.hidden && discard.hidden && transfer.hidden && review.hidden && elements.later.hidden && install.hidden);
   show('available');
   assert.equal(window.location.href, undefined);
   assert.ok(!download.hidden && discard.hidden && progress.hidden);
@@ -73,7 +74,7 @@ test('Settings offers only explicit download and discard actions, never installa
   show('ready');
   assert.equal(window.location.href, 'settings.html?download');
   assert.match(status.textContent, /0\.5\.0 verified/);
-  assert.ok(!discard.hidden && download.hidden && !review.hidden && !elements.later.hidden);
+  assert.ok(!discard.hidden && download.hidden && !review.hidden && !elements.later.hidden && !install.hidden);
   assert.match(ui('settings.html'), /id="later" href="settings\.html\?close"/);
   review.click();
   assert.equal(window.location.href, 'settings.html?review-restart');
@@ -81,10 +82,19 @@ test('Settings offers only explicit download and discard actions, never installa
     transfer: { state: 'ready', size: 96000000, reviewing, review } });
   snapshot(true, 'Checking for work…');
   assert.equal(review.disabled, true);
+  assert.equal(install.disabled, true);
   snapshot(false, 'A terminal is active');
   assert.equal(review.disabled, false);
   assert.equal(elements['restart-status'].textContent, 'A terminal is active');
   assert.equal(window.location.href, 'settings.html?review-restart');
+  install.click();
+  assert.equal(window.location.href, 'settings.html?request-install');
+  window.renderUpdates({ ...found, transfer: { state: 'installing' } });
+  assert.ok(check.hidden && install.hidden && review.hidden && discard.hidden && elements.later.hidden);
+  window.renderUpdates({ recovery: 'The previous update did not finish.' });
+  assert.equal(elements['update-recovery'].hidden, false);
+  assert.match(elements['update-recovery'].textContent, /did not finish/);
+  show('ready');
   discard.click();
   assert.equal(window.location.href, 'settings.html?discard');
   window.renderUpdates({ ...found, error: 'Verification failed' });

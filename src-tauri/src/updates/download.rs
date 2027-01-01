@@ -1,4 +1,4 @@
-//! Only the native shell chooses a source and holds the verified bytes. No installer handoff here.
+//! Only the native shell chooses a source and holds the verified bytes. Downloading never installs.
 use super::{offer::Asset, Offer, Result};
 use reqwest::{redirect::Policy, Client, StatusCode, Url};
 use sha2::{Digest, Sha256};
@@ -100,13 +100,22 @@ async fn fetch(client: &Client, asset: &Asset, mut progress: impl FnMut(u64)) ->
 pub(super) struct Verified {
     pub bytes: Vec<u8>,
     // Keep the authenticated signature for a separate, later install decision.
-    _signature: String,
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    pub(super) signature: String,
 }
 
 #[cfg(all(windows, target_arch = "x86_64"))]
-fn verify(app: &AppHandle, offer: &Offer, signature: String, bytes: Vec<u8>) -> Result<Verified> {
+pub(super) fn signed_update(
+    app: &AppHandle,
+    offer: &Offer,
+    verified: &Verified,
+) -> Result<tauri_plugin_updater::Update> {
     use tauri_plugin_updater::UpdaterExt;
-    let candidate = offer.candidate.as_ref().ok_or(INVALID)?;
+    let candidate = offer
+        .candidate
+        .as_ref()
+        .filter(|c| c.bundle == TARGET)
+        .ok_or(INVALID)?;
     // The builder requires an HTTPS endpoint. restore_update uses only the supplied
     // metadata, not a second feed, and requires the signed version to match.
     let updater = app
@@ -117,17 +126,21 @@ fn verify(app: &AppHandle, offer: &Offer, signature: String, bytes: Vec<u8>) -> 
         .map_err(|_| INVALID)?;
     let metadata = serde_json::json!({
         "version": offer.version.to_string(),
-        "platforms": { (TARGET): { "url": candidate.package.url, "signature": signature.trim() } }
+        "platforms": { (TARGET): { "url": candidate.package.url, "signature": verified.signature.trim() } }
     });
     let update = updater
         .restore_update(metadata)
         .map_err(|_| INVALID)?
         .ok_or(INVALID)?;
-    update.verify(&bytes).map_err(|_| INVALID)?;
-    Ok(Verified {
-        bytes,
-        _signature: signature,
-    })
+    update.verify(&verified.bytes).map_err(|_| INVALID)?;
+    Ok(update)
+}
+
+#[cfg(all(windows, target_arch = "x86_64"))]
+fn verify(app: &AppHandle, offer: &Offer, signature: String, bytes: Vec<u8>) -> Result<Verified> {
+    let verified = Verified { bytes, signature };
+    signed_update(app, offer, &verified)?;
+    Ok(verified)
 }
 
 #[cfg(not(all(windows, target_arch = "x86_64")))]
@@ -171,21 +184,31 @@ mod tests {
         use super::super::{Phase, Review, State};
         use std::sync::Arc;
         let mut state = State::default();
-        assert!(state.begin_review().is_none());
+        assert!(state.begin_review(false).is_none());
+        assert!(state.begin_review(true).is_none());
         let offer = Arc::new(Offer {
             version: semver::Version::new(1, 2, 3),
             candidate: None,
         });
         state.phase = Phase::Ready {
             offer: offer.clone(),
-            verified: Verified {
+            verified: Arc::new(Verified {
                 bytes: vec![0; 1024],
-                _signature: "private fixture".to_string(),
-            },
+                #[cfg(all(windows, target_arch = "x86_64"))]
+                signature: "private fixture".to_string(),
+            }),
             review: Review::Unchecked,
         };
-        let attempt = state.begin_review().unwrap();
-        assert!(state.begin_review().is_none());
+        let attempt = state.begin_review(false).unwrap();
+        assert!(state.begin_review(true).is_none());
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        {
+            state.downloads_enabled = true;
+            assert!(
+                state.claim_install(&attempt).is_none(),
+                "read-only review is not consent"
+            );
+        }
         assert_eq!(state.view()["transfer"]["reviewing"], true);
         state.finish_review(&Arc::new((*offer).clone()), Err(CHANGED));
         assert_eq!(state.view()["transfer"]["reviewing"], true);
@@ -193,10 +216,20 @@ mod tests {
         let view = state.view();
         assert_eq!(view["transfer"]["review"], "busy");
         assert!(!view.to_string().contains("private fixture"));
-        assert!(state.begin_review().is_some());
+        assert!(state.begin_review(true).is_some());
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        {
+            assert!(state.claim_install(&Arc::new((*offer).clone())).is_none());
+            assert!(state.claim_install(&attempt).is_some());
+            assert!(state.claim_install(&attempt).is_none());
+            state.discard();
+            assert!(!state.begin(false, 100));
+            assert_eq!(state.view()["transfer"]["state"], "installing");
+            state.installing = false;
+        }
         state.finish_review(&attempt, Err(CHANGED));
         assert_eq!(state.view()["error"], CHANGED);
-        assert!(state.begin_review().is_none());
+        assert!(state.begin_review(true).is_none());
         assert!(state.view().get("transfer").is_none());
     }
 
